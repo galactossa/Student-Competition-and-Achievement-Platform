@@ -23,6 +23,26 @@ describe('SCAP API', () => {
     expect(response.body.message).toMatch(/tidak ditemukan/i);
   });
 
+  test.each(['http://localhost:5173', 'http://127.0.0.1:5173'])(
+    'allows the local frontend origin %s',
+    async (origin) => {
+      const response = await request(app).get('/api/health').set('Origin', origin);
+
+      expect(response.status).toBe(200);
+      expect(response.headers['access-control-allow-origin']).toBe(origin);
+      expect(response.headers['access-control-allow-credentials']).toBe('true');
+    }
+  );
+
+  test('does not allow an unconfigured frontend origin', async () => {
+    const response = await request(app)
+      .get('/api/health')
+      .set('Origin', 'https://untrusted.example');
+
+    expect(response.status).toBe(200);
+    expect(response.headers['access-control-allow-origin']).toBeUndefined();
+  });
+
   test('allows public frontend pages to load static upload assets cross-origin', async () => {
     const uploadsDirectory = path.resolve(__dirname, '../uploads');
     const filename = `cors-policy-test-${process.pid}.txt`;

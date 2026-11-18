@@ -10,18 +10,40 @@ const errorHandler = require('./middlewares/errorHandler');
 const { error } = require('./utils/response');
 
 const app = express();
+const allowedClientOrigins = [
+  env.clientUrl,
+  ...(env.nodeEnv === 'production' ? [] : [
+    'http://localhost:5173',
+    'http://127.0.0.1:5173'
+  ])
+].filter(Boolean);
 
 app.use(helmet());
 app.use(
   cors({
-    origin: env.clientUrl,
+    origin: (origin, callback) => {
+      if (!origin || allowedClientOrigins.includes(origin)) return callback(null, true);
+      return callback(null, false);
+    },
     credentials: true
   })
 );
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
-app.use('/uploads', express.static(path.join(__dirname, '../uploads'), {
+app.use('/uploads', (req, res, next) => {
+  let decodedPath;
+  try {
+    decodedPath = decodeURIComponent(req.path);
+  } catch {
+    return error(res, 'Berkas tidak ditemukan.', 404);
+  }
+  const pathSegments = decodedPath.replace(/\\/g, '/').split('/').filter(Boolean);
+  if (pathSegments.some((segment) => ['certificates', 'achievements'].includes(segment.toLowerCase()))) {
+    return error(res, 'Dokumen prestasi hanya tersedia melalui URL publik yang tervalidasi.', 404);
+  }
+  return next();
+}, express.static(path.join(__dirname, '../uploads'), {
   setHeaders: (res) => {
     res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
   }

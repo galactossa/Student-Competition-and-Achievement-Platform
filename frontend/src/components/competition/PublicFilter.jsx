@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useEffect, useId, useState } from 'react';
 import Button from '../ui/Button';
 import Card from '../ui/Card';
 
@@ -8,66 +8,78 @@ const modes = ['online', 'offline', 'hybrid'];
 function RadioOption({ name, value, checked, onChange, children }) {
   return (
     <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-700">
-      <input type="radio" name={name} value={value} checked={checked} onChange={onChange} className="h-4 w-4 accent-indigo-600" />
+      <input type="radio" name={name} value={value} checked={checked} onChange={onChange} className="h-4 w-4 accent-orange-500" />
       {children}
     </label>
   );
 }
 
-export default function PublicFilter({ filters, categories = [], onChange, onReset }) {
+export default function PublicFilter({ filters, categories = [], onApply, onReset }) {
   const id = useId();
-  const selectedMode = filters.mode || '';
+  const [draftFilters, setDraftFilters] = useState(filters);
+  const selectedMode = draftFilters.mode || '';
+
+  useEffect(() => {
+    setDraftFilters(filters);
+  }, [filters.category_id, filters.deadline, filters.is_free, filters.level, filters.mode]);
+
+  function updateDraftFilter(key, value) {
+    setDraftFilters((current) => ({ ...current, [key]: value }));
+  }
 
   return (
-    <Card className="h-fit space-y-4 p-4">
+    <Card className="h-fit space-y-5 !rounded-xl p-5 sm:p-6">
       <div className="flex items-center justify-between">
-        <h2 className="text-sm font-semibold text-slate-900">Filter</h2>
-        <button type="button" onClick={onReset} className="text-sm font-medium text-indigo-600 hover:underline">Reset</button>
+        <h2 className="text-base font-bold text-slate-900">Filter Kompetisi</h2>
+        <button type="button" onClick={onReset} className="text-sm font-medium text-orange-600 hover:underline">Reset</button>
       </div>
 
       <fieldset className="space-y-2">
-        <legend className="mb-2 text-sm font-semibold text-slate-800">Level</legend>
-        <RadioOption name={`${id}-level`} value="" checked={!filters.level} onChange={() => onChange('level', '')}>Semua level</RadioOption>
-        {levels.map((level) => <RadioOption key={level} name={`${id}-level`} value={level} checked={filters.level === level} onChange={() => onChange('level', level)}>{level}</RadioOption>)}
+        <legend className="mb-2 text-sm font-bold text-slate-800">Level</legend>
+        <RadioOption name={`${id}-level`} value="" checked={!draftFilters.level} onChange={() => updateDraftFilter('level', '')}>Semua level</RadioOption>
+        {levels.map((level) => <RadioOption key={level} name={`${id}-level`} value={level} checked={draftFilters.level === level} onChange={() => updateDraftFilter('level', level)}>{level}</RadioOption>)}
       </fieldset>
 
       <div>
-        <label htmlFor={`${id}-category`} className="mb-2 block text-sm font-semibold text-slate-800">Kategori</label>
-        <select id={`${id}-category`} value={filters.category_id || ''} onChange={(event) => onChange('category_id', event.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30">
+        <label htmlFor={`${id}-category`} className="mb-2 block text-sm font-bold text-slate-800">Kategori</label>
+        <select id={`${id}-category`} value={draftFilters.category_id || ''} onChange={(event) => updateDraftFilter('category_id', event.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/30">
           <option value="">Semua kategori</option>
           {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
         </select>
       </div>
 
       <fieldset className="space-y-2">
-        <legend className="mb-2 text-sm font-semibold text-slate-800">Mode</legend>
+        <legend className="mb-2 text-sm font-bold text-slate-800">Mode</legend>
         <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-700">
-          <input type="checkbox" checked={!selectedMode} onChange={() => onChange('mode', '')} className="h-4 w-4 accent-indigo-600" />
+          <input type="checkbox" checked={!selectedMode} onChange={() => updateDraftFilter('mode', '')} className="h-4 w-4 accent-orange-500" />
           Semua mode
         </label>
         {modes.map((mode) => (
           <label key={mode} className="flex cursor-pointer items-center gap-2 text-sm capitalize text-slate-700">
-            <input type="checkbox" checked={selectedMode === mode} onChange={() => onChange('mode', selectedMode === mode ? '' : mode)} className="h-4 w-4 accent-indigo-600" />
+            <input type="checkbox" checked={selectedMode === mode} onChange={() => updateDraftFilter('mode', selectedMode === mode ? '' : mode)} className="h-4 w-4 accent-orange-500" />
             {mode}
           </label>
         ))}
       </fieldset>
 
       <fieldset className="space-y-2">
-        <legend className="mb-2 text-sm font-semibold text-slate-800">Harga</legend>
-        <RadioOption name={`${id}-price`} value="" checked={filters.is_free === ''} onChange={() => onChange('is_free', '')}>Semua</RadioOption>
-        <RadioOption name={`${id}-price`} value="true" checked={filters.is_free === 'true'} onChange={() => onChange('is_free', 'true')}>Gratis</RadioOption>
-        <RadioOption name={`${id}-price`} value="false" checked={filters.is_free === 'false'} onChange={() => onChange('is_free', 'false')}>Berbayar</RadioOption>
+        <legend className="mb-2 text-sm font-bold text-slate-800">Harga</legend>
+        <RadioOption name={`${id}-price`} value="" checked={draftFilters.is_free === ''} onChange={() => updateDraftFilter('is_free', '')}>Semua</RadioOption>
+        <RadioOption name={`${id}-price`} value="true" checked={draftFilters.is_free === 'true'} onChange={() => updateDraftFilter('is_free', 'true')}>Gratis</RadioOption>
+        <RadioOption name={`${id}-price`} value="false" checked={draftFilters.is_free === 'false'} onChange={() => updateDraftFilter('is_free', 'false')}>Berbayar</RadioOption>
       </fieldset>
 
       <fieldset className="space-y-2">
-        <legend className="mb-2 text-sm font-semibold text-slate-800">Deadline pendaftaran</legend>
-        <RadioOption name={`${id}-deadline`} value="" checked={!filters.deadline} onChange={() => onChange('deadline', '')}>Semua</RadioOption>
-        <RadioOption name={`${id}-deadline`} value="7" checked={filters.deadline === '7'} onChange={() => onChange('deadline', '7')}>Kurang dari 7 hari</RadioOption>
-        <RadioOption name={`${id}-deadline`} value="30" checked={filters.deadline === '30'} onChange={() => onChange('deadline', '30')}>Kurang dari 30 hari</RadioOption>
+        <legend className="mb-2 text-sm font-bold text-slate-800">Deadline pendaftaran</legend>
+        <RadioOption name={`${id}-deadline`} value="" checked={!draftFilters.deadline} onChange={() => updateDraftFilter('deadline', '')}>Semua</RadioOption>
+        <RadioOption name={`${id}-deadline`} value="7" checked={draftFilters.deadline === '7'} onChange={() => updateDraftFilter('deadline', '7')}>Kurang dari 7 hari</RadioOption>
+        <RadioOption name={`${id}-deadline`} value="30" checked={draftFilters.deadline === '30'} onChange={() => updateDraftFilter('deadline', '30')}>Kurang dari 30 hari</RadioOption>
       </fieldset>
 
-      <Button type="button" variant="ghost" className="w-full" onClick={onReset}>Reset Filter</Button>
+      <div className="space-y-2 border-t border-slate-100 pt-4">
+        <Button type="button" className="w-full !bg-orange-500 !text-white hover:!bg-orange-600" onClick={() => onApply(draftFilters)}>Terapkan Filter</Button>
+        <Button type="button" variant="ghost" className="w-full text-slate-500" onClick={onReset}>Reset Filter</Button>
+      </div>
     </Card>
   );
 }

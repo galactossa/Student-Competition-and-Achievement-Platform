@@ -8,4 +8,18 @@ const achievementListQuerySchema = z.object({
     .default(6)
 });
 
-module.exports = { achievementListQuerySchema };
+const achievementIdParamsSchema = z.object({
+  id: z.coerce.number({ error: 'ID prestasi harus berupa angka.' })
+    .int('ID prestasi harus berupa bilangan bulat.')
+    .positive('ID prestasi harus lebih besar dari 0.')
+});
+
+const achievementDocumentParamsSchema = achievementIdParamsSchema.extend({
+  documentType: z.enum(['certificate', 'evidence'])
+});
+
+module.exports = {
+  achievementDocumentParamsSchema,
+  achievementIdParamsSchema,
+  achievementListQuerySchema
+};

@@ -1,5 +1,27 @@
+const fs = require('fs/promises');
+const path = require('path');
 const { Op } = require('sequelize');
-const { Achievement, Competition, Result, Student, User } = require('../models');
+const {
+  Achievement,
+  Certificate,
+  Competition,
+  Result,
+  Student,
+  User
+} = require('../models');
+const AppError = require('../utils/appError');
+const uploadDirectory = path.resolve(__dirname, '../../uploads');
+const publicDocumentTypes = {
+  certificate: { folder: 'certificates', field: 'certificate_url' },
+  evidence: { folder: 'achievements', field: 'evidence_url' }
+};
+const publicDocumentMimeTypes = {
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png',
+  '.pdf': 'application/pdf',
+  '.webp': 'image/webp'
+};
 
 const publicCompetitionStatuses = [
   'published',
@@ -14,95 +36,154 @@ function plain(instance) {
   return instance?.toJSON ? instance.toJSON() : instance;
 }
 
-async function listAchievements(limit = 6) {
-  const achievements = await Achievement.findAll({
-    where: { status: 'verified' },
-    attributes: ['id', 'date'],
-    include: [
-      {
-        model: User,
-        as: 'user',
-        attributes: ['name'],
-        include: [{
-          model: Student,
-          as: 'student',
-          attributes: ['program_studi', 'photo_url']
-        }]
-      },
-      {
-        model: Competition,
-        as: 'competition',
-        attributes: ['name', 'level']
-      },
-      {
-        model: Result,
-        as: 'result',
-        attributes: ['title']
-      }
-    ],
-    order: [['date', 'DESC']],
-    limit
-  });
-
-  return achievements.map((item) => {
-    const achievement = plain(item);
-    return {
-      id: achievement.id,
-      student_name: achievement.user?.name || null,
-      program_studi: achievement.user?.student?.program_studi || null,
-      photo_url: achievement.user?.student?.photo_url || null,
-      competition_name: achievement.competition?.name || null,
-      level: achievement.competition?.level || null,
-      result_title: achievement.result?.title || null,
-      date: achievement.date
-    };
-  });
+function getDocumentMimeType(reference) {
+  return publicDocumentMimeTypes[path.extname(reference || '').toLowerCase()] || null;
 }
 
-async function getAchievementDetail(id) {
-  const item = await Achievement.findOne({
-    // Hanya prestasi terverifikasi yang boleh dilihat publik.
-    where: { id, status: 'verified' },
-    attributes: ['id', 'date', 'level', 'organizer', 'certificate_url'],
-    include: [
-      {
-        model: User,
-        as: 'user',
-        attributes: ['name'],
-        include: [{
-          model: Student,
-          as: 'student',
-          attributes: ['program_studi', 'photo_url']
-        }]
-      },
-      {
-        model: Competition,
-        as: 'competition',
-        attributes: ['name', 'level']
-      },
-      {
-        model: Result,
-        as: 'result',
-        attributes: ['title']
-      }
-    ]
-  });
+function isPublicDocumentReference(reference, documentType) {
+  const document = publicDocumentTypes[documentType];
+  if (!document || typeof reference !== 'string') return false;
+  const prefix = `/uploads/${document.folder}/`;
+  if (!reference.startsWith(prefix)) return false;
+  const filename = reference.slice(prefix.length);
+  return Boolean(
+    filename &&
+    filename !== '.' &&
+    filename !== '..' &&
+    !filename.includes('/') &&
+    !filename.includes('\\') &&
+    getDocumentMimeType(filename)
+  );
+}
 
-  if (!item) return null;
+function getDocumentReference(achievement, documentType) {
+  const references = documentType === 'certificate'
+    ? [achievement.certificate_url, achievement.certificate?.file_url]
+    : [achievement.evidence_url];
+  return references.find((reference) => isPublicDocumentReference(reference, documentType)) || null;
+}
 
+function getPublicDocumentUrl(achievement, documentType, reference) {
+  if (achievement.status !== 'verified' || !isPublicDocumentReference(reference, documentType)) {
+    return null;
+  }
+  return `/api/public/achievements/${achievement.id}/documents/${documentType}`;
+}
+
+function achievementIncludes() {
+  return [
+    {
+      model: User,
+      as: 'user',
+      attributes: ['name'],
+      include: [{
+        model: Student,
+        as: 'student',
+        attributes: ['program_studi', 'photo_url']
+      }]
+    },
+    {
+      model: Competition,
+      as: 'competition',
+      attributes: ['name']
+    },
+    {
+      model: Result,
+      as: 'result',
+      attributes: ['title']
+    },
+    {
+      model: Certificate,
+      as: 'certificate',
+      attributes: ['file_url']
+    }
+  ];
+}
+
+function serializeAchievement(item) {
   const achievement = plain(item);
+  const certificateReference = getDocumentReference(achievement, 'certificate');
+  const evidenceReference = getDocumentReference(achievement, 'evidence');
+  const certificateUrl = getPublicDocumentUrl(achievement, 'certificate', certificateReference);
   return {
     id: achievement.id,
     student_name: achievement.user?.name || null,
     program_studi: achievement.user?.student?.program_studi || null,
     photo_url: achievement.user?.student?.photo_url || null,
     competition_name: achievement.competition?.name || null,
-    level: achievement.level || achievement.competition?.level || null,
-    result_title: achievement.result?.title || null,
+    level: achievement.level || null,
     organizer: achievement.organizer || null,
-    certificate_url: achievement.certificate_url || null,
-    date: achievement.date
+    result_title: achievement.result?.title || null,
+    date: achievement.date,
+    skkm_points: achievement.skkm_points,
+    certificate_url: certificateUrl,
+    certificate_mime_type: certificateUrl ? getDocumentMimeType(certificateReference) : null,
+    evidence_url: getPublicDocumentUrl(achievement, 'evidence', evidenceReference)
   };
+}
+
+async function listAchievements(limit = 6) {
+  const achievements = await Achievement.findAll({
+    where: { status: 'verified' },
+    attributes: ['id', 'date', 'level', 'organizer', 'skkm_points', 'status', 'certificate_url', 'evidence_url'],
+    include: achievementIncludes(),
+    order: [['date', 'DESC']],
+    limit
+  });
+
+  return achievements.map((item) => serializeAchievement(item));
+}
+
+async function getAchievement(id) {
+  const achievement = await Achievement.findOne({
+    where: { id },
+    attributes: ['id', 'date', 'level', 'organizer', 'skkm_points', 'status', 'certificate_url', 'evidence_url'],
+    include: achievementIncludes()
+  });
+  if (!achievement || plain(achievement).status !== 'verified') {
+    throw new AppError('Prestasi tidak ditemukan atau belum diverifikasi.', 404);
+  }
+  return serializeAchievement(achievement);
+}
+
+async function getAchievementDocument(id, documentType) {
+  const document = publicDocumentTypes[documentType];
+  if (!document) throw new AppError('Dokumen tidak ditemukan.', 404);
+
+  const achievement = await Achievement.findOne({
+    where: { id },
+    attributes: ['id', 'status', document.field],
+    ...(documentType === 'certificate' && {
+      include: [{
+        model: Certificate,
+        as: 'certificate',
+        attributes: ['file_url']
+      }]
+    })
+  });
+  if (!achievement || plain(achievement).status !== 'verified') {
+    throw new AppError('Prestasi tidak ditemukan atau belum diverifikasi.', 404);
+  }
+
+  const reference = getDocumentReference(plain(achievement), documentType);
+  if (!isPublicDocumentReference(reference, documentType)) {
+    throw new AppError('Dokumen tidak tersedia.', 404);
+  }
+
+  const filename = reference.slice(`/uploads/${document.folder}/`.length);
+  const directory = path.resolve(uploadDirectory, document.folder);
+  const filePath = path.resolve(directory, filename);
+  if (path.dirname(filePath) !== directory) throw new AppError('Dokumen tidak tersedia.', 404);
+
+  try {
+    const file = await fs.lstat(filePath);
+    if (!file.isFile()) throw new AppError('Dokumen tidak tersedia.', 404);
+  } catch (error) {
+    if (error.code === 'ENOENT') throw new AppError('Dokumen tidak tersedia.', 404);
+    throw error;
+  }
+
+  return { filePath, mimeType: getDocumentMimeType(reference) };
 }
 
 async function getPublicStats() {
@@ -120,8 +201,9 @@ async function getPublicStats() {
 }
 
 module.exports = {
+  getAchievement,
+  getAchievementDocument,
   getPublicStats,
   listAchievements,
-  getAchievementDetail,
   publicCompetitionStatuses
 };

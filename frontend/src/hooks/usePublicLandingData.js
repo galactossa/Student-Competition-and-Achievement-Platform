@@ -14,3 +14,11 @@ export function useRecentAchievements(limit = 3) {
     queryFn: async () => (await publicApi.listPublicAchievements({ limit })).data.data
   });
 }
+
+export function usePublicAchievementDetail(id) {
+  return useQuery({
+    queryKey: ['publicAchievement', id],
+    queryFn: async () => (await publicApi.getPublicAchievementDetail(id)).data.data,
+    enabled: Boolean(id)
+  });
+}

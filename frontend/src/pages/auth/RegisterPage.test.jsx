@@ -26,10 +26,10 @@ describe('RegisterPage redirect', () => {
   it('returns to the requested public competition after registration', async () => {
     const register = vi.fn().mockResolvedValue({ role: 'mahasiswa' });
     renderRegister(register);
-    fireEvent.change(screen.getByLabelText('Nama lengkap'), { target: { value: 'Mahasiswa SCAP' } });
+    fireEvent.change(screen.getByLabelText('Nama Lengkap'), { target: { value: 'Mahasiswa SCAP' } });
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'student@scap.test' } });
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'Password123!' } });
-    fireEvent.change(screen.getByLabelText('Konfirmasi password'), { target: { value: 'Password123!' } });
+    fireEvent.change(screen.getByLabelText('Konfirmasi Password'), { target: { value: 'Password123!' } });
     fireEvent.click(screen.getByRole('button', { name: 'Daftar' }));
 
     await waitFor(() => expect(screen.getByText('Detail kompetisi')).toBeInTheDocument());

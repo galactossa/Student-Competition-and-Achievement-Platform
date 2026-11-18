@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { LockKeyhole, Mail, UserRound } from 'lucide-react';
+import { ArrowLeft, LockKeyhole, Mail, UserRound } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { z } from 'zod';
@@ -10,7 +10,6 @@ import Spinner from '../../components/ui/Spinner';
 import useAuth from '../../hooks/useAuth';
 import useRegister from '../../hooks/useRegister';
 import { dashboardForRole, safeRedirectPath } from './LoginPage';
-import { APP_NAME } from '../../utils/constants';
 
 const schema = z.object({
   name: z.string().trim().min(3, 'Nama minimal 3 karakter.'),
@@ -80,22 +79,25 @@ export default function RegisterPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-10">
-      <section className="w-full max-w-xl rounded-2xl bg-white p-7 shadow-lg shadow-slate-200/60 ring-1 ring-slate-200 sm:p-9">
-        <p className="text-sm font-bold text-indigo-600">{APP_NAME}</p>
-        <h1 className="mt-3 text-2xl font-bold text-slate-900">Buat akun mahasiswa</h1>
-        <p className="mt-2 text-sm text-slate-600">Buat akun {APP_NAME} untuk mulai mengelola prestasi dan kompetisi Anda.</p>
-        <form className="mt-7 grid gap-5 sm:grid-cols-2" noValidate onSubmit={handleSubmit(onSubmit)}>
-          <div className="sm:col-span-2"><Input label="Nama lengkap" autoComplete="name" placeholder="Nama Anda" icon={<UserRound />} error={errors.name?.message} {...register('name')} /></div>
+    <main className="relative flex min-h-screen items-center justify-center bg-[#1A233A] px-4 py-20">
+      <Link to="/" className="absolute left-4 top-5 inline-flex items-center gap-2 text-sm font-medium text-white/75 transition hover:text-white sm:left-8 sm:top-8">
+        <ArrowLeft size={18} aria-hidden="true" />
+        Kembali ke Beranda
+      </Link>
+      <section className="w-full max-w-2xl rounded-2xl bg-white p-8 shadow-2xl sm:p-10">
+        <h1 className="text-2xl font-bold text-slate-900">Buat Akun</h1>
+        <p className="mt-2 text-sm text-slate-500">Lengkapi data diri Anda untuk bergabung.</p>
+        <form className="mt-7 grid grid-cols-1 gap-4 sm:grid-cols-2" noValidate onSubmit={handleSubmit(onSubmit)}>
+          <div className="sm:col-span-2"><Input label="Nama Lengkap" autoComplete="name" placeholder="Nama Anda" icon={<UserRound />} error={errors.name?.message} {...register('name')} /></div>
           <div className="sm:col-span-2"><Input label="Email" type="email" autoComplete="email" placeholder="nama@email.com" icon={<Mail />} error={errors.email?.message} {...register('email')} /></div>
           <Input label="Password" type="password" autoComplete="new-password" icon={<LockKeyhole />} error={errors.password?.message} {...register('password')} />
-          <Input label="Konfirmasi password" type="password" autoComplete="new-password" icon={<LockKeyhole />} error={errors.confirmPassword?.message} {...register('confirmPassword')} />
+          <Input label="Konfirmasi Password" type="password" autoComplete="new-password" icon={<LockKeyhole />} error={errors.confirmPassword?.message} {...register('confirmPassword')} />
           <div>
             <Input label="NIM (opsional)" inputMode="numeric" placeholder="8–20 digit" error={errors.nim?.message} {...register('nim')} />
           </div>
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-slate-700" htmlFor="program_studi">Program studi (opsional)</label>
-            <select id="program_studi" className={`w-full rounded-lg border bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 ${errors.program_studi ? 'border-rose-400' : 'border-slate-300'}`} {...register('program_studi')}>
+            <label className="mb-1.5 block text-sm font-medium text-slate-700" htmlFor="program_studi">Program Studi (opsional)</label>
+            <select id="program_studi" className={`w-full rounded-lg border bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 ${errors.program_studi ? 'border-rose-400' : 'border-slate-300'}`} {...register('program_studi')}>
               <option value="">Pilih program studi</option>
               {['Informatika', 'Sistem Informasi', 'Elektro', 'Mesin', 'Sipil', 'Arsitektur'].map((program) => <option key={program}>{program}</option>)}
             </select>
@@ -103,10 +105,10 @@ export default function RegisterPage() {
           </div>
           <div className="sm:col-span-2"><Input label="Angkatan (opsional)" type="number" min="1900" max="2100" placeholder="2024" error={errors.angkatan?.message} {...register('angkatan')} /></div>
           {errors.root && <p className="sm:col-span-2 text-sm text-rose-600" role="alert">{errors.root.message}</p>}
-          <Button className="sm:col-span-2" size="lg" type="submit" loading={isSubmitting || mutation.isPending}>Daftar</Button>
+          <Button className="w-full !rounded-lg !bg-orange-500 !text-white hover:!bg-orange-600 sm:col-span-2" size="lg" type="submit" loading={isSubmitting || mutation.isPending}>Daftar</Button>
         </form>
         <p className="mt-6 text-center text-sm text-slate-600">
-          Sudah memiliki akun? <Link className="font-semibold text-indigo-600 hover:text-indigo-700" to="/login">Masuk</Link>
+          Sudah punya akun? <Link className="font-semibold text-orange-600 hover:text-orange-700" to="/login">Masuk di sini</Link>
         </p>
       </section>
     </main>

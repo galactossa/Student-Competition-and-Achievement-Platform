@@ -25,9 +25,20 @@ function renderLogin({ initialEntries = ['/login'], login = vi.fn() } = {}) {
 describe('LoginPage', () => {
   it('renders email and password form', () => {
     renderLogin();
-    expect(screen.getByRole('heading', { name: 'Masuk ke akun' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Masuk ke Akun' })).toBeInTheDocument();
     expect(screen.getByLabelText('Email')).toBeInTheDocument();
     expect(screen.getByLabelText('Password')).toBeInTheDocument();
+  });
+
+  it('can show and hide the password', () => {
+    renderLogin();
+    const password = screen.getByLabelText('Password');
+
+    expect(password).toHaveAttribute('type', 'password');
+    fireEvent.click(screen.getByRole('button', { name: 'Tampilkan password' }));
+    expect(password).toHaveAttribute('type', 'text');
+    fireEvent.click(screen.getByRole('button', { name: 'Sembunyikan password' }));
+    expect(password).toHaveAttribute('type', 'password');
   });
 
   it('shows validation errors when submitted empty', async () => {
