@@ -52,7 +52,8 @@ describe('Public landing page API', () => {
       skkm_points: 10,
       certificate_url: '/api/public/achievements/8/documents/certificate',
       certificate_mime_type: 'application/pdf',
-      evidence_url: '/api/public/achievements/8/documents/evidence'
+      evidence_url: '/api/public/achievements/8/documents/evidence',
+      evidence_mime_type: 'application/pdf'
     }]);
     expect(JSON.stringify(response.body)).not.toContain('private@example.test');
     expect(JSON.stringify(response.body)).not.toContain('12345678');
@@ -197,7 +198,7 @@ describe('Public landing page API', () => {
       expect(where).toEqual({ status: 'verified' });
       return 7;
     });
-    models.Student.count = jest.fn(async () => 120);
+    models.sequelize.query = jest.fn(async () => [{ program_studi: 'Informatika', achievement_count: 4 }]);
     models.Achievement.findAll = jest.fn(async () => []);
 
     const invalidLimit = await request(app).get('/api/public/achievements?limit=0');
@@ -210,7 +211,29 @@ describe('Public landing page API', () => {
     expect(stats.body.data).toEqual({
       total_competitions: 12,
       total_achievements: 7,
-      total_students: 120
+      most_active_program_study: 'Informatika'
     });
+    expect(models.sequelize.query).toHaveBeenCalledWith(
+      expect.stringContaining('GROUP BY students.program_studi'),
+      expect.objectContaining({ replacements: { status: 'verified' } })
+    );
+  });
+
+  test('returns the configured program study options', async () => {
+    const response = await request(app).get('/api/public/program-studies');
+
+    expect(response.status).toBe(200);
+    expect(response.body.data).toEqual([
+      'Teknik Elektro',
+      'Teknik Mesin',
+      'Teknik Sipil',
+      'Arsitektur',
+      'Teknik Kimia',
+      'Teknik Industri',
+      'Perencanaan Wilayah Dan Kota',
+      'Teknologi Industri Pertanian',
+      'Informatika',
+      'Manajemen'
+    ]);
   });
 });

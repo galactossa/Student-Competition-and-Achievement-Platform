@@ -9,6 +9,7 @@ import Input from '../../components/ui/Input';
 import Spinner from '../../components/ui/Spinner';
 import useAuth from '../../hooks/useAuth';
 import useRegister from '../../hooks/useRegister';
+import { usePublicProgramStudies } from '../../hooks/usePublicLandingData';
 import { dashboardForRole, safeRedirectPath } from './LoginPage';
 
 const schema = z.object({
@@ -38,6 +39,7 @@ export default function RegisterPage() {
   const location = useLocation();
   const redirect = safeRedirectPath(new URLSearchParams(location.search).get('redirect'));
   const mutation = useRegister();
+  const programStudiesQuery = usePublicProgramStudies();
   const {
     register,
     handleSubmit,
@@ -97,10 +99,11 @@ export default function RegisterPage() {
           </div>
           <div>
             <label className="mb-1.5 block text-sm font-medium text-slate-700" htmlFor="program_studi">Program Studi (opsional)</label>
-            <select id="program_studi" className={`w-full rounded-lg border bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 ${errors.program_studi ? 'border-rose-400' : 'border-slate-300'}`} {...register('program_studi')}>
+            <select id="program_studi" disabled={programStudiesQuery.isPending || programStudiesQuery.isError} className={`w-full rounded-lg border bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 disabled:bg-slate-100 ${errors.program_studi ? 'border-rose-400' : 'border-slate-300'}`} {...register('program_studi')}>
               <option value="">Pilih program studi</option>
-              {['Informatika', 'Sistem Informasi', 'Elektro', 'Mesin', 'Sipil', 'Arsitektur'].map((program) => <option key={program}>{program}</option>)}
+              {(programStudiesQuery.data || []).map((program) => <option key={program} value={program}>{program}</option>)}
             </select>
+            {programStudiesQuery.isError && <p className="mt-1.5 text-sm text-rose-600" role="alert">Daftar program studi gagal dimuat. <button type="button" onClick={() => programStudiesQuery.refetch()} className="font-semibold underline">Coba lagi</button></p>}
             {errors.program_studi && <p className="mt-1.5 text-sm text-rose-600">{errors.program_studi.message}</p>}
           </div>
           <div className="sm:col-span-2"><Input label="Angkatan (opsional)" type="number" min="1900" max="2100" placeholder="2024" error={errors.angkatan?.message} {...register('angkatan')} /></div>

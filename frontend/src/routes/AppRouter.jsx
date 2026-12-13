@@ -18,6 +18,7 @@ import StudentCompetitionDetailPage from '../pages/student/CompetitionDetailPage
 import LandingPage from '../pages/public/LandingPage';
 import AchievementDetailPage from '../pages/public/AchievementDetailPage';
 import AchievementListPage from '../pages/public/AchievementListPage';
+import GalleryPage from '../pages/public/GalleryPage';
 import PublicPortfolioPage from '../pages/public/PublicPortfolioPage';
 import StudentRegistrationsPage from '../pages/student/RegistrationsPage';
 import ProtectedRoute from './ProtectedRoute';
@@ -32,6 +33,7 @@ export default function AppRouter() {
         <Route path="/competitions/:slug" element={<StudentCompetitionDetailPage />} />
         <Route path="/achievements" element={<AchievementListPage />} />
         <Route path="/achievements/:id" element={<AchievementDetailPage />} />
+        <Route path="/gallery" element={<GalleryPage />} />
         <Route path="/portfolio/:slug" element={<PublicPortfolioPage />} />
       </Route>
       <Route path="/login" element={<LoginPage />} />

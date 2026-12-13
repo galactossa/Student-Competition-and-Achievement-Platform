@@ -41,6 +41,7 @@ export default function ExploreCompetitionPage() {
     mode: searchParams.get('mode') || '',
     is_free: searchParams.get('is_free') || '',
     deadline: searchParams.get('deadline') || '',
+    participation_type: searchParams.get('participation_type') || '',
     sort: searchParams.get('sort') || 'newest',
     page: Math.max(1, Number(searchParams.get('page')) || 1)
   }), [searchParams]);
@@ -73,6 +74,7 @@ export default function ExploreCompetitionPage() {
     if (filters.category_id) params.category_id = filters.category_id;
     if (filters.level) params.level = filters.level;
     if (filters.mode) params.mode = filters.mode;
+    if (filters.participation_type) params.participation_type = filters.participation_type;
     if (filters.is_free) params.is_free = filters.is_free;
     if (filters.deadline) params.deadline_before = dateAfterDays(Number(filters.deadline));
     return params;
@@ -85,7 +87,7 @@ export default function ExploreCompetitionPage() {
 
   function applyFilters(nextFilters) {
     const next = new URLSearchParams(searchParams);
-    ['category_id', 'level', 'mode', 'is_free', 'deadline'].forEach((key) => {
+    ['category_id', 'level', 'mode', 'is_free', 'deadline', 'participation_type'].forEach((key) => {
       if (nextFilters[key]) next.set(key, nextFilters[key]);
       else next.delete(key);
     });

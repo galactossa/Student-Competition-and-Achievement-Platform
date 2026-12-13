@@ -7,7 +7,7 @@ export default function PublicLayout() {
   const location = useLocation();
   const competitionPage = location.pathname === '/competitions' || location.pathname.startsWith('/competitions/');
   const achievementPage = location.pathname === '/achievements' || location.pathname.startsWith('/achievements/');
-  const hasHero = location.pathname === '/' || competitionPage || achievementPage;
+  const hasHero = location.pathname === '/' || location.pathname === '/gallery' || competitionPage || achievementPage;
 
   useEffect(() => {
     if (!location.hash) return;

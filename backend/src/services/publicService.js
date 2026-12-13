@@ -1,15 +1,17 @@
 const fs = require('fs/promises');
 const path = require('path');
-const { Op } = require('sequelize');
+const { Op, QueryTypes } = require('sequelize');
 const {
   Achievement,
   Certificate,
   Competition,
   Result,
+  sequelize,
   Student,
   User
 } = require('../models');
 const AppError = require('../utils/appError');
+const PROGRAM_STUDIES = require('../constants/programStudies');
 const uploadDirectory = path.resolve(__dirname, '../../uploads');
 const publicDocumentTypes = {
   certificate: { folder: 'certificates', field: 'certificate_url' },
@@ -118,7 +120,10 @@ function serializeAchievement(item) {
     skkm_points: achievement.skkm_points,
     certificate_url: certificateUrl,
     certificate_mime_type: certificateUrl ? getDocumentMimeType(certificateReference) : null,
-    evidence_url: getPublicDocumentUrl(achievement, 'evidence', evidenceReference)
+    evidence_url: getPublicDocumentUrl(achievement, 'evidence', evidenceReference),
+    evidence_mime_type: getPublicDocumentUrl(achievement, 'evidence', evidenceReference)
+      ? getDocumentMimeType(evidenceReference)
+      : null
   };
 }
 
@@ -187,23 +192,37 @@ async function getAchievementDocument(id, documentType) {
 }
 
 async function getPublicStats() {
-  const [totalCompetitions, totalAchievements, totalStudents] = await Promise.all([
+  const [totalCompetitions, totalAchievements, activeProgramRows] = await Promise.all([
     Competition.count({ where: { status: { [Op.in]: publicCompetitionStatuses } } }),
     Achievement.count({ where: { status: 'verified' } }),
-    Student.count()
+    sequelize.query(
+      `SELECT students.program_studi AS program_studi, COUNT(achievements.id) AS achievement_count
+       FROM students
+       INNER JOIN achievements ON achievements.user_id = students.user_id
+       WHERE achievements.status = :status
+       GROUP BY students.program_studi
+       ORDER BY achievement_count DESC, students.program_studi ASC
+       LIMIT 1`,
+      { replacements: { status: 'verified' }, type: QueryTypes.SELECT }
+    )
   ]);
 
   return {
     total_competitions: totalCompetitions,
     total_achievements: totalAchievements,
-    total_students: totalStudents
+    most_active_program_study: activeProgramRows[0]?.program_studi || null
   };
+}
+
+function getProgramStudies() {
+  return PROGRAM_STUDIES;
 }
 
 module.exports = {
   getAchievement,
   getAchievementDocument,
   getPublicStats,
+  getProgramStudies,
   listAchievements,
   publicCompetitionStatuses
 };

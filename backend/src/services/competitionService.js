@@ -198,10 +198,21 @@ async function listPublic(query) {
       { organizer: { [Op.like]: `%${query.q}%` } }
     ];
   }
+  const include = [{ model: CompetitionCategory, as: 'category', attributes: ['id', 'name'] }];
+  if (query.participation_type) {
+    include.push({
+      model: Registration,
+      attributes: [],
+      where: {
+        participation_type: query.participation_type === 'individu' ? 'individual' : 'team'
+      },
+      required: true
+    });
+  }
   const { count, rows } = await Competition.findAndCountAll({
     attributes,
     where,
-    include: [{ model: CompetitionCategory, as: 'category', attributes: ['id', 'name'] }],
+    include,
     order: buildPublicOrder(query.sort),
     limit: query.limit,
     offset: (query.page - 1) * query.limit,

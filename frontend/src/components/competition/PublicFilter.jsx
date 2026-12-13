@@ -4,11 +4,12 @@ import Card from '../ui/Card';
 
 const levels = ['Internal Kampus', 'Regional', 'Nasional', 'Internasional'];
 const modes = ['online', 'offline', 'hybrid'];
+const radioClassName = 'appearance-none h-4 w-4 shrink-0 cursor-pointer rounded-full border border-gray-300 transition-colors checked:border-orange-500 checked:bg-orange-500 checked:shadow-[inset_0_0_0_3px_white] focus:outline-none';
 
 function RadioOption({ name, value, checked, onChange, children }) {
   return (
-    <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-700">
-      <input type="radio" name={name} value={value} checked={checked} onChange={onChange} className="h-4 w-4 accent-orange-500" />
+    <label className="mb-2 flex cursor-pointer items-center gap-3 text-sm text-slate-700">
+      <input type="radio" name={name} value={value} checked={checked} onChange={onChange} className={radioClassName} />
       {children}
     </label>
   );
@@ -21,7 +22,7 @@ export default function PublicFilter({ filters, categories = [], onApply, onRese
 
   useEffect(() => {
     setDraftFilters(filters);
-  }, [filters.category_id, filters.deadline, filters.is_free, filters.level, filters.mode]);
+  }, [filters.category_id, filters.deadline, filters.is_free, filters.level, filters.mode, filters.participation_type]);
 
   function updateDraftFilter(key, value) {
     setDraftFilters((current) => ({ ...current, [key]: value }));
@@ -50,16 +51,23 @@ export default function PublicFilter({ filters, categories = [], onApply, onRese
 
       <fieldset className="space-y-2">
         <legend className="mb-2 text-sm font-bold text-slate-800">Mode</legend>
-        <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-700">
-          <input type="checkbox" checked={!selectedMode} onChange={() => updateDraftFilter('mode', '')} className="h-4 w-4 accent-orange-500" />
+        <label className="mb-2 flex cursor-pointer items-center gap-3 text-sm text-slate-700">
+          <input type="checkbox" checked={!selectedMode} onChange={() => updateDraftFilter('mode', '')} className={radioClassName} />
           Semua mode
         </label>
         {modes.map((mode) => (
-          <label key={mode} className="flex cursor-pointer items-center gap-2 text-sm capitalize text-slate-700">
-            <input type="checkbox" checked={selectedMode === mode} onChange={() => updateDraftFilter('mode', selectedMode === mode ? '' : mode)} className="h-4 w-4 accent-orange-500" />
+          <label key={mode} className="mb-2 flex cursor-pointer items-center gap-3 text-sm capitalize text-slate-700">
+            <input type="checkbox" checked={selectedMode === mode} onChange={() => updateDraftFilter('mode', selectedMode === mode ? '' : mode)} className={radioClassName} />
             {mode}
           </label>
         ))}
+      </fieldset>
+
+      <fieldset className="space-y-2">
+        <legend className="mb-2 text-sm font-bold text-slate-800">Tipe Partisipasi</legend>
+        <RadioOption name={`${id}-participation`} value="" checked={!draftFilters.participation_type} onChange={() => updateDraftFilter('participation_type', '')}>Semua</RadioOption>
+        <RadioOption name={`${id}-participation`} value="individu" checked={draftFilters.participation_type === 'individu'} onChange={() => updateDraftFilter('participation_type', 'individu')}>Individu</RadioOption>
+        <RadioOption name={`${id}-participation`} value="tim" checked={draftFilters.participation_type === 'tim'} onChange={() => updateDraftFilter('participation_type', 'tim')}>Tim</RadioOption>
       </fieldset>
 
       <fieldset className="space-y-2">

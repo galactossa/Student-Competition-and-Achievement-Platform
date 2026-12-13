@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Award, CalendarDays, FileText, GraduationCap, Medal, Trophy } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Award, CalendarDays, ChevronLeft, ChevronRight, GraduationCap, Medal, Trophy } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import CompetitionPageHero from '../../components/competition/CompetitionPageHero';
 import Card from '../../components/ui/Card';
@@ -9,43 +9,131 @@ import { getAchievementMedal } from '../../utils/achievement';
 import { formatDate } from '../../utils/formatDate';
 import { getMediaUrl } from '../../utils/mediaUrl';
 
-function CertificatePreview({ url, mimeType, awardTitle }) {
-  const [imageFailed, setImageFailed] = useState(false);
-  const mediaUrl = getMediaUrl(url);
-  const isPdf = mimeType === 'application/pdf' || /\.pdf(?:$|[?#])/i.test(url || '');
+const mockImages = [
+  {
+    src: 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=1200&q=85',
+    alt: 'Foto kegiatan lomba mahasiswa'
+  },
+  {
+    src: 'https://images.unsplash.com/photo-1517486808906-6ca8b3f04846?auto=format&fit=crop&w=1200&q=85',
+    alt: 'Mahasiswa merayakan pencapaian'
+  }
+];
 
-  if (!url || imageFailed) {
-    return (
-      <div className="flex min-h-80 flex-col items-center justify-center rounded-xl bg-slate-100 px-6 text-center text-slate-500">
-        <Award size={48} className="text-orange-400" aria-hidden="true" />
-        <p className="mt-3 font-semibold">Sertifikat Tidak Tersedia</p>
-        <p className="mt-1 text-sm">Dokumen sertifikat belum dapat ditampilkan.</p>
-      </div>
-    );
+function CertificatePreview({ url, evidenceUrl, mimeType, evidenceMimeType, images, awardTitle }) {
+  const [imageFailed, setImageFailed] = useState(false);
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const hasImageArray = Array.isArray(images);
+  const suppliedImages = hasImageArray ? images : [];
+  const documents = hasImageArray
+    ? suppliedImages.map((image) => typeof image === 'string' ? { url: image } : image)
+      .filter((image) => image && typeof (image.url || image.src) === 'string')
+      .map((image) => ({
+        ...image,
+        url: image.url || image.src,
+        mimeType: image.mimeType || image.mime_type,
+        alt: image.alt || `Foto prestasi ${awardTitle || ''}`
+      }))
+    : [
+      { url, mimeType, alt: `Sertifikat ${awardTitle || 'prestasi'}` },
+      { url: evidenceUrl, mimeType: evidenceMimeType, alt: `Bukti prestasi ${awardTitle || ''}` }
+    ].filter((image) => image.url);
+  const imageDocuments = documents.filter((image) => (
+    image.mimeType?.startsWith('image/') || /\.(?:jpe?g|png|webp)(?:$|[?#])/i.test(image.url)
+  ));
+  const slides = imageDocuments.length
+    ? imageDocuments
+    : !hasImageArray && (url || evidenceUrl)
+      ? mockImages
+      : [];
+  const currentImage = slides[currentIndex];
+  const originalUrl = url || evidenceUrl;
+
+  useEffect(() => {
+    setCurrentIndex(0);
+    setImageFailed(false);
+  }, [url, evidenceUrl, images]);
+
+  function nextSlide() {
+    setImageFailed(false);
+    setCurrentIndex((index) => (index + 1) % slides.length);
+  }
+
+  function prevSlide() {
+    setImageFailed(false);
+    setCurrentIndex((index) => (index - 1 + slides.length) % slides.length);
   }
 
   return (
-    <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
-      {isPdf
-        ? <div className="flex min-h-80 flex-col items-center justify-center px-6 text-center">
-          <FileText size={56} className="text-orange-500" aria-hidden="true" />
-          <p className="mt-4 font-bold text-slate-800">Sertifikat tersedia dalam format PDF</p>
-          <p className="mt-1 text-sm text-slate-500">Buka dokumen asli untuk melihat sertifikat lengkap.</p>
+    <div className="rounded-xl border border-slate-200 bg-slate-100 p-3">
+      {slides.length > 0 && !imageFailed ? (
+        <>
+          <div className="relative">
+            <div className="aspect-video w-full overflow-hidden rounded-lg bg-slate-200">
+              <img
+                src={getMediaUrl(currentImage.src || currentImage.url)}
+                alt={currentImage.alt || `Foto prestasi ${awardTitle || ''}`}
+                onError={() => setImageFailed(true)}
+                className="h-full w-full object-contain"
+              />
+            </div>
+            {slides.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  aria-label="Foto sebelumnya"
+                  onClick={prevSlide}
+                  className="absolute -left-6 top-1/2 -translate-y-1/2 rounded-full bg-gray-800 p-2 text-white shadow hover:bg-gray-700"
+                >
+                  <ChevronLeft size={24} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Foto berikutnya"
+                  onClick={nextSlide}
+                  className="absolute -right-6 top-1/2 -translate-y-1/2 rounded-full bg-gray-800 p-2 text-white shadow hover:bg-gray-700"
+                >
+                  <ChevronRight size={24} aria-hidden="true" />
+                </button>
+              </>
+            )}
+          </div>
+          {slides.length > 1 && (
+            <div className="flex justify-center gap-2 py-3" aria-label="Posisi foto">
+              {slides.map((slide, index) => (
+                <button
+                  key={slide.src || slide.url || index}
+                  type="button"
+                  aria-label={`Tampilkan foto ${index + 1}`}
+                  aria-current={currentIndex === index ? 'true' : undefined}
+                  onClick={() => { setCurrentIndex(index); setImageFailed(false); }}
+                  className={`h-2.5 w-2.5 rounded-full ${currentIndex === index ? 'bg-orange-500' : 'bg-slate-400'}`}
+                />
+              ))}
+            </div>
+          )}
+        </>
+      ) : (
+        <div className="flex aspect-video flex-col items-center justify-center rounded-lg bg-slate-200 px-6 text-center text-slate-500">
+          <Award size={48} className="text-orange-400" aria-hidden="true" />
+          <p className="mt-3 font-semibold">Sertifikat Tidak Tersedia</p>
+          <p className="mt-1 text-sm">Dokumen sertifikat belum dapat ditampilkan.</p>
         </div>
-        : <img
-          src={mediaUrl}
-          alt={`Sertifikat ${awardTitle || 'prestasi'}`}
-          onError={() => setImageFailed(true)}
-          className="max-h-[42rem] w-full object-contain"
-        />}
-      <a
-        href={mediaUrl}
-        target="_blank"
-        rel="noreferrer"
-        className="block border-t border-slate-200 bg-white px-4 py-3 text-center text-sm font-semibold text-orange-700 hover:bg-orange-50"
-      >
-        Buka sertifikat asli
-      </a>
+      )}
+      {originalUrl ? (
+        <a
+          href={getMediaUrl(originalUrl)}
+          target="_blank"
+          rel="noreferrer"
+          className="block rounded-lg border-t border-slate-200 bg-white px-4 py-3 text-center text-sm font-semibold text-orange-700 hover:bg-orange-50"
+        >
+          Buka sertifikat asli
+        </a>
+      ) : (
+        <button type="button" disabled className="block w-full rounded-lg border-t border-slate-200 bg-white px-4 py-3 text-center text-sm font-semibold text-slate-400">
+          Sertifikat asli belum tersedia
+        </button>
+      )}
     </div>
   );
 }
@@ -150,7 +238,10 @@ export default function AchievementDetailPage() {
               <h2 className="mb-4 text-lg font-bold text-slate-900">Sertifikat Prestasi</h2>
               <CertificatePreview
                 url={achievement.certificate_url}
+                evidenceUrl={achievement.evidence_url}
                 mimeType={achievement.certificate_mime_type}
+                evidenceMimeType={achievement.evidence_mime_type}
+                images={achievement.images}
                 awardTitle={achievement.result_title}
               />
             </Card>

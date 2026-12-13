@@ -112,6 +112,7 @@ const publicListQuerySchema = z.object({
   ),
   level: z.enum(LEVELS, { error: 'Level kompetisi tidak valid.' }).optional(),
   mode: z.enum(MODES, { error: 'Mode kompetisi tidak valid.' }).optional(),
+  participation_type: z.enum(['individu', 'tim'], { error: 'Tipe partisipasi tidak valid.' }).optional(),
   is_free: z.preprocess((value) => {
     if (value === undefined || value === '') return undefined;
     if (value === true || value === 'true') return true;

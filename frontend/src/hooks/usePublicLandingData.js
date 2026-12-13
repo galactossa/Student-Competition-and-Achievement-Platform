@@ -8,6 +8,13 @@ export function usePublicStats() {
   });
 }
 
+export function usePublicProgramStudies() {
+  return useQuery({
+    queryKey: ['publicProgramStudies'],
+    queryFn: async () => (await publicApi.getProgramStudies()).data.data
+  });
+}
+
 export function useRecentAchievements(limit = 3) {
   return useQuery({
     queryKey: ['publicAchievements', limit],

@@ -21,5 +21,6 @@ router.get(
   publicController.getAchievementDocument
 );
 router.get('/stats', publicController.stats);
+router.get('/program-studies', publicController.programStudies);
 
 module.exports = router;

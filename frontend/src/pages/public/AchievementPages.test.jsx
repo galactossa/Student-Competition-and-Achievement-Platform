@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { usePublicAchievementDetail, useRecentAchievements } from '../../hooks/usePublicLandingData';
@@ -96,7 +96,7 @@ describe('Achievement public pages', () => {
     expect(screen.getByText('Sertifikat Tidak Tersedia')).toBeInTheDocument();
   });
 
-  it('offers the original document without embedding PDF files inline', () => {
+  it('shows the image carousel while keeping the original PDF link', () => {
     usePublicAchievementDetail.mockReturnValue({
       isPending: false,
       isError: false,
@@ -111,12 +111,42 @@ describe('Achievement public pages', () => {
       </MemoryRouter>
     );
 
-    expect(screen.getByText('Sertifikat tersedia dalam format PDF')).toBeInTheDocument();
-    expect(screen.queryByTitle('Sertifikat Juara 1')).not.toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Foto kegiatan lomba mahasiswa' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Foto berikutnya' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Buka sertifikat asli' })).toHaveAttribute(
       'href',
       'http://localhost:5000/api/public/achievements/8/documents/certificate'
     );
+  });
+
+  it('slides between certificate and evidence images when both are available', () => {
+    usePublicAchievementDetail.mockReturnValue({
+      isPending: false,
+      isError: false,
+      data: {
+        ...achievement,
+        certificate_url: null,
+        evidence_url: null,
+        images: [
+          { url: '/gallery/certificate.jpg', alt: 'Sertifikat Juara 1' },
+          { url: '/gallery/event.png', alt: 'Foto kegiatan' }
+        ]
+      }
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/achievements/8']}>
+        <Routes>
+          <Route path="/achievements/:id" element={<AchievementDetailPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    const certificateImage = screen.getByAltText('Sertifikat Juara 1');
+    const initialImage = certificateImage.getAttribute('src');
+    fireEvent.click(screen.getByRole('button', { name: 'Foto berikutnya' }));
+    expect(certificateImage.getAttribute('src')).not.toBe(initialImage);
+    expect(screen.getByRole('button', { name: 'Foto sebelumnya' })).toBeInTheDocument();
   });
 
   it('uses the not-found message when the achievement is not public', () => {

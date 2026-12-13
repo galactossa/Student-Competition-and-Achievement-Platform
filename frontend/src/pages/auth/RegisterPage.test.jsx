@@ -3,7 +3,12 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthContext } from '../../contexts/AuthContext';
+import { usePublicProgramStudies } from '../../hooks/usePublicLandingData';
 import RegisterPage from './RegisterPage';
+
+vi.mock('../../hooks/usePublicLandingData', () => ({
+  usePublicProgramStudies: vi.fn()
+}));
 
 function renderRegister(register) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
@@ -24,8 +29,10 @@ function renderRegister(register) {
 
 describe('RegisterPage redirect', () => {
   it('returns to the requested public competition after registration', async () => {
+    usePublicProgramStudies.mockReturnValue({ data: ['Teknik Elektro', 'Informatika'], isPending: false, isError: false });
     const register = vi.fn().mockResolvedValue({ role: 'mahasiswa' });
     renderRegister(register);
+    expect(screen.getByRole('option', { name: 'Teknik Elektro' })).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Nama Lengkap'), { target: { value: 'Mahasiswa SCAP' } });
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'student@scap.test' } });
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'Password123!' } });

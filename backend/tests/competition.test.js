@@ -390,6 +390,31 @@ describe('Competition management API', () => {
     expect(deadline.body.data.map(({ name }) => name)).toEqual(['Music Nasional', 'Late Cyber']);
   });
 
+  test('filters public discovery by participation type', async () => {
+    const team = await request(app).get('/api/public/competitions?participation_type=tim');
+    const individual = await request(app).get('/api/public/competitions?participation_type=individu');
+    const invalid = await request(app).get('/api/public/competitions?participation_type=kelompok');
+
+    expect(team.status).toBe(200);
+    expect(models.Competition.findAndCountAll.mock.calls[0][0].include).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        model: models.Registration,
+        attributes: [],
+        where: { participation_type: 'team' },
+        required: true
+      })
+    ]));
+    expect(individual.status).toBe(200);
+    expect(models.Competition.findAndCountAll.mock.calls[1][0].include).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        model: models.Registration,
+        where: { participation_type: 'individual' },
+        required: true
+      })
+    ]));
+    expect(invalid.status).toBe(422);
+  });
+
   test('does not expose a draft competition by public slug', async () => {
     competitions.push({ id: 1, slug: 'private-draft', status: 'draft' });
     await request(app).get('/api/public/competitions/private-draft').expect(404);

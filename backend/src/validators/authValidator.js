@@ -1,4 +1,5 @@
 const { z } = require('zod');
+const PROGRAM_STUDIES = require('../constants/programStudies');
 
 const registerSchema = z.object({
   name: z.string({ error: 'Nama wajib diisi.' })
@@ -16,10 +17,7 @@ const registerSchema = z.object({
   nim: z.string({ error: 'NIM harus berupa teks.' })
     .regex(/^\d{8,20}$/, 'NIM harus terdiri dari 8 sampai 20 digit.')
     .optional(),
-  program_studi: z.string({ error: 'Program studi harus berupa teks.' })
-    .trim()
-    .min(1, 'Program studi tidak boleh kosong.')
-    .max(100, 'Program studi maksimal 100 karakter.')
+  program_studi: z.enum(PROGRAM_STUDIES, { error: 'Program studi tidak valid.' })
     .optional(),
   angkatan: z.number({ error: 'Angkatan harus berupa angka.' })
     .int('Angkatan harus berupa bilangan bulat.')

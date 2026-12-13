@@ -6,5 +6,6 @@ export const publicApi = {
   getPublicCategories: () => api.get('/public/competition-categories'),
   listPublicAchievements: (params) => api.get('/public/achievements', { params }),
   getPublicAchievementDetail: (id) => api.get(`/public/achievements/${encodeURIComponent(id)}`),
-  getPublicStats: () => api.get('/public/stats')
+  getPublicStats: () => api.get('/public/stats'),
+  getProgramStudies: () => api.get('/public/program-studies')
 };

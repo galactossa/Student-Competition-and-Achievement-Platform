@@ -8,14 +8,7 @@ faker.seed(20261104);
 
 const PASSWORD = 'Password123!';
 const BASE_DATE = new Date('2026-11-04T12:00:00Z');
-const PROGRAMS = [
-  'Informatika',
-  'Sistem Informasi',
-  'Elektro',
-  'Mesin',
-  'Sipil',
-  'Arsitektur'
-];
+const PROGRAMS = require('./constants/programStudies');
 
 const studentUsers = Array.from({ length: 20 }, (_, index) => {
   const name = faker.person.fullName();

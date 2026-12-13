@@ -7,7 +7,8 @@ const filters = {
   deadline: '',
   is_free: '',
   level: '',
-  mode: ''
+  mode: '',
+  participation_type: ''
 };
 
 describe('PublicFilter', () => {
@@ -20,5 +21,15 @@ describe('PublicFilter', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Terapkan Filter' }));
     expect(onApply).toHaveBeenCalledWith({ ...filters, level: 'Nasional' });
+  });
+
+  it('applies the selected participation type', () => {
+    const onApply = vi.fn();
+    render(<PublicFilter filters={filters} onApply={onApply} onReset={vi.fn()} />);
+
+    fireEvent.click(screen.getByLabelText('Tim'));
+    fireEvent.click(screen.getByRole('button', { name: 'Terapkan Filter' }));
+
+    expect(onApply).toHaveBeenCalledWith({ ...filters, participation_type: 'tim' });
   });
 });

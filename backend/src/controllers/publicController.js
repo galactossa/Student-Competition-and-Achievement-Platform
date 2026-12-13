@@ -55,9 +55,14 @@ async function stats(_req, res, next) {
   }
 }
 
+function programStudies(_req, res) {
+  return success(res, publicService.getProgramStudies(), 'Daftar program studi berhasil diambil.');
+}
+
 module.exports = {
   getAchievement,
   getAchievementDocument,
   listAchievements,
+  programStudies,
   stats
 };
