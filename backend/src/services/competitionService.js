@@ -7,11 +7,14 @@ const {
   User,
   Registration,
   Submission,
-  Result
+  Result,
+  Team
 } = require('../models');
 const AppError = require('../utils/appError');
 const { logAudit } = require('../utils/audit');
 const { deleteFile } = require('../utils/fileHelper');
+
+const registerableCompetitionStatuses = ['published', 'registration_open'];
 
 const nextStatus = {
   draft: 'published',
@@ -115,9 +118,24 @@ function buildPublicOrder(sort) {
   return [['created_at', 'DESC']];
 }
 
-async function listAdmin(query) {
+async function closeExpiredRegistrations() {
+  await Competition.update(
+    { status: 'registration_closed' },
+    {
+      where: {
+        status: 'registration_open',
+        registration_deadline: { [Op.lte]: new Date() }
+      }
+    }
+  );
+}
+
+async function listAdmin(query, user) {
+  await closeExpiredRegistrations();
+  const where = buildWhere(query, false);
+  if (user?.role === 'competition_organizer') where.created_by = user.id;
   const { count, rows } = await Competition.findAndCountAll({
-    where: buildWhere(query, false),
+    where,
     include: [{ model: CompetitionCategory, as: 'category' }],
     order: buildOrder(query.sort),
     limit: query.limit,
@@ -136,6 +154,7 @@ async function listAdmin(query) {
 }
 
 async function getStats() {
+  await closeExpiredRegistrations();
   const grouped = await Competition.findAll({
     attributes: ['status', [sequelize.fn('COUNT', sequelize.col('id')), 'count']],
     group: ['status'],
@@ -154,6 +173,7 @@ async function getStats() {
 }
 
 async function listPublic(query) {
+  await closeExpiredRegistrations();
   const attributes = [
     'id',
     'name',
@@ -169,17 +189,13 @@ async function listPublic(query) {
     'end_date'
   ];
   const where = {
-    status: {
-      [Op.in]: [
-        'published',
-        'registration_open',
-        'registration_closed',
-        'submission',
-        'competition',
-        'result_announced'
-      ]
-    }
+    status: query.include_all
+      ? { [Op.ne]: 'draft' }
+      : { [Op.in]: registerableCompetitionStatuses }
   };
+  if (!query.include_all) {
+    where.registration_deadline = { [Op.gt]: new Date() };
+  }
   if (query.category_id) where.category_id = query.category_id;
   if (query.level) where.level = query.level;
   if (query.mode) where.mode = query.mode;
@@ -190,7 +206,10 @@ async function listPublic(query) {
     const deadline = /^\d{4}-\d{2}-\d{2}$/.test(query.deadline_before)
       ? `${query.deadline_before}T23:59:59.999Z`
       : query.deadline_before;
-    where.registration_deadline = { [Op.lte]: deadline };
+    where.registration_deadline = {
+      ...(where.registration_deadline || {}),
+      [Op.lte]: deadline
+    };
   }
   if (query.q) {
     where[Op.or] = [
@@ -242,7 +261,14 @@ async function listPublicCategories() {
   });
 }
 
-async function getById(id) {
+async function assertCompetitionAccess(competition, user) {
+  if (user?.role === 'competition_organizer'
+    && Number(competition.created_by) !== Number(user.id)) {
+    throw new AppError('Kompetisi tidak ditemukan.', 404);
+  }
+}
+
+async function getById(id, user) {
   const competition = await Competition.findByPk(id, {
     include: [
       { model: CompetitionCategory, as: 'category' },
@@ -250,6 +276,7 @@ async function getById(id) {
     ]
   });
   if (!competition) throw new AppError('Kompetisi tidak ditemukan.', 404);
+  await assertCompetitionAccess(plain(competition), user);
   return competition;
 }
 
@@ -286,9 +313,10 @@ async function getBySlug(slug) {
   return competition;
 }
 
-async function update(req, id, input, files) {
+async function update(req, id, input, files, user) {
   const competition = await Competition.findByPk(id);
   if (!competition) throw new AppError('Kompetisi tidak ditemukan.', 404);
+  await assertCompetitionAccess(plain(competition), user);
   if (input.category_id !== undefined) await ensureCategory(input.category_id);
   const current = plain(competition);
   const merged = { ...current, ...input };
@@ -316,9 +344,10 @@ async function update(req, id, input, files) {
   return competition;
 }
 
-async function changeStatus(req, id, status) {
+async function changeStatus(req, id, status, user) {
   const competition = await Competition.findByPk(id);
   if (!competition) throw new AppError('Kompetisi tidak ditemukan.', 404);
+  await assertCompetitionAccess(plain(competition), user);
   const oldValues = plain(competition);
   if (nextStatus[competition.status] !== status) {
     throw new AppError(`Transisi status dari ${competition.status} ke ${status} tidak diizinkan.`, 422);
@@ -330,16 +359,18 @@ async function changeStatus(req, id, status) {
   return competition;
 }
 
-async function deleteCompetition(req, id) {
+async function deleteCompetition(req, id, user) {
   const competition = await Competition.findByPk(id);
   if (!competition) throw new AppError('Kompetisi tidak ditemukan.', 404);
-  const [registrations, submissions, results] = await Promise.all([
+  await assertCompetitionAccess(plain(competition), user);
+  const [registrations, submissions, results, teams] = await Promise.all([
     Registration.count({ where: { competition_id: id } }),
     Submission.count({ where: { competition_id: id } }),
-    Result.count({ where: { competition_id: id } })
+    Result.count({ where: { competition_id: id } }),
+    Team.count({ where: { competition_id: id } })
   ]);
-  if (registrations + submissions + results > 0) {
-    throw new AppError('Tidak bisa hapus kompetisi yang sudah punya peserta/submission.', 409);
+  if (registrations + submissions + results + teams > 0) {
+    throw new AppError('Tidak bisa menghapus kompetisi yang sudah memiliki peserta, tim, submission, atau hasil.', 409);
   }
 
   const oldValues = plain(competition);
@@ -361,6 +392,8 @@ module.exports = {
   listAdmin,
   listPublic,
   listPublicCategories,
+  closeExpiredRegistrations,
   getStats,
+  registerableCompetitionStatuses,
   update
 };

@@ -1,5 +1,6 @@
 import { createContext, useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import toast from 'react-hot-toast';
 import { authApi } from '../api/authApi';
 import {
   ACCESS_TOKEN_KEY,
@@ -81,9 +82,36 @@ export function AuthProvider({ children }) {
       setAccessToken(null);
       setUser(null);
       setStudent(null);
+      setLoading(false);
       navigate('/login', { replace: true });
     };
+    const handleOnline = () => {
+      const token = localStorage.getItem(ACCESS_TOKEN_KEY);
+      if (!token) return;
+      setAuthToken(token, localStorage.getItem(REFRESH_TOKEN_KEY), readStoredUser());
+      authApi.me()
+        .then((response) => {
+          if (!active) return;
+          applyMe(response.data.data);
+          setLoading(false);
+        })
+        .catch((error) => {
+          if (!active) return;
+          const status = error.response?.status;
+          if ([401, 403, 404].includes(status) && !error.config?._refreshUnavailable) {
+            clearAuthToken();
+            setUser(null);
+            setStudent(null);
+            setAccessToken(null);
+            setLoading(false);
+            return;
+          }
+          if (readStoredUser()) setLoading(false);
+          toast.error('Server sementara tidak dapat memverifikasi sesi. Sesi Anda tetap tersimpan; coba lagi nanti.');
+        });
+    };
     window.addEventListener('scap:auth-expired', handleAuthExpired);
+    window.addEventListener('online', handleOnline);
     const token = localStorage.getItem(ACCESS_TOKEN_KEY);
     if (!token) {
       clearAuthToken();
@@ -94,27 +122,34 @@ export function AuthProvider({ children }) {
       return () => {
         active = false;
         window.removeEventListener('scap:auth-expired', handleAuthExpired);
+        window.removeEventListener('online', handleOnline);
       };
     }
     setAuthToken(token, localStorage.getItem(REFRESH_TOKEN_KEY), readStoredUser());
     authApi.me()
       .then((response) => {
-        if (active) applyMe(response.data.data);
-      })
-      .catch(() => {
-        clearAuthToken();
         if (active) {
+          applyMe(response.data.data);
+          setLoading(false);
+        }
+      }).catch((error) => {
+        if (!active) return;
+        const status = error.response?.status;
+        if ([401, 403, 404].includes(status) && !error.config?._refreshUnavailable) {
+          clearAuthToken();
           setUser(null);
           setStudent(null);
           setAccessToken(null);
+          setLoading(false);
+          return;
         }
-      })
-      .finally(() => {
-        if (active) setLoading(false);
+        if (readStoredUser()) setLoading(false);
+        toast.error('Server sementara tidak dapat memverifikasi sesi. Sesi Anda tetap tersimpan; coba lagi nanti.');
       });
     return () => {
       active = false;
       window.removeEventListener('scap:auth-expired', handleAuthExpired);
+      window.removeEventListener('online', handleOnline);
     };
   }, [applyMe, navigate]);
 
@@ -123,6 +158,8 @@ export function AuthProvider({ children }) {
     student,
     accessToken,
     loading,
+    isLoading: loading,
+    isInitializing: loading,
     login,
     register,
     logout,

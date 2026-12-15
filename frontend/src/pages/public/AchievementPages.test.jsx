@@ -45,7 +45,7 @@ describe('Achievement public pages', () => {
       </MemoryRouter>
     );
 
-    expect(screen.getByRole('heading', { name: 'Student Achievements' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Prestasi Mahasiswa' })).toBeInTheDocument();
     expect(screen.getByText('Mahasiswa Contoh')).toBeInTheDocument();
     expect(screen.getByText('Emas')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Lihat Detail' })).toHaveAttribute('href', '/achievements/8');
@@ -93,10 +93,11 @@ describe('Achievement public pages', () => {
       </MemoryRouter>
     );
 
-    expect(screen.getByText('Sertifikat Tidak Tersedia')).toBeInTheDocument();
+    expect(screen.getByText('Belum ada dokumen publik')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sertifikat asli belum tersedia' })).not.toBeInTheDocument();
   });
 
-  it('shows the image carousel while keeping the original PDF link', () => {
+  it('shows the PDF document state and keeps the original PDF link', () => {
     usePublicAchievementDetail.mockReturnValue({
       isPending: false,
       isError: false,
@@ -111,8 +112,8 @@ describe('Achievement public pages', () => {
       </MemoryRouter>
     );
 
-    expect(screen.getByRole('img', { name: 'Foto kegiatan lomba mahasiswa' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Foto berikutnya' })).toBeInTheDocument();
+    expect(screen.getByText('Dokumen prestasi tersedia')).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: 'Foto kegiatan lomba mahasiswa' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Buka sertifikat asli' })).toHaveAttribute(
       'href',
       'http://localhost:5000/api/public/achievements/8/documents/certificate'

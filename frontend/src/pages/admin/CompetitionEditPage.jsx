@@ -2,10 +2,13 @@ import { useNavigate, useParams } from 'react-router-dom';
 import CompetitionForm from '../../components/competition/CompetitionForm';
 import Spinner from '../../components/ui/Spinner';
 import { useCompetition, useUpdateCompetition } from '../../hooks/useCompetitions';
+import useAuth from '../../hooks/useAuth';
 
 export default function CompetitionEditPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const basePath = user?.role === 'competition_organizer' ? '/organizer/competitions' : '/admin/competitions';
   const query = useCompetition(id);
   const update = useUpdateCompetition(id);
 
@@ -14,7 +17,7 @@ export default function CompetitionEditPage() {
 
   async function submit(formData) {
     await update.mutateAsync(formData);
-    navigate(`/admin/competitions/${id}`, { replace: true });
+    navigate(`${basePath}/${id}`, { replace: true });
   }
 
   return (
@@ -23,7 +26,7 @@ export default function CompetitionEditPage() {
         <p className="text-sm font-semibold text-indigo-600">Kompetisi</p>
         <h1 className="mt-1 text-2xl font-bold">Edit Kompetisi</h1>
       </header>
-      <CompetitionForm competition={query.data} onSubmit={submit} submitting={update.isPending} onCancel={() => navigate(`/admin/competitions/${id}`)} />
+      <CompetitionForm competition={query.data} onSubmit={submit} submitting={update.isPending} onCancel={() => navigate(`${basePath}/${id}`)} />
     </div>
   );
 }

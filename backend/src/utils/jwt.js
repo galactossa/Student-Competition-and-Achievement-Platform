@@ -31,7 +31,10 @@ function issueTokenPair(user) {
   const jti = crypto.randomUUID();
   const refreshToken = signRefreshToken(user, jti);
   const decoded = jwt.decode(refreshToken);
-  activeRefreshTokens.set(jti, decoded.exp * 1000);
+  activeRefreshTokens.set(jti, {
+    expiresAt: decoded.exp * 1000,
+    userId: String(user.id)
+  });
 
   return {
     accessToken: signAccessToken(user, jti),
@@ -53,8 +56,8 @@ function verifyRefresh(token) {
     throw new jwt.JsonWebTokenError('Token refresh tidak valid');
   }
 
-  const expiresAt = activeRefreshTokens.get(payload.jti);
-  if (!expiresAt || expiresAt <= Date.now()) {
+  const session = activeRefreshTokens.get(payload.jti);
+  if (!session || session.expiresAt <= Date.now()) {
     activeRefreshTokens.delete(payload.jti);
     throw new jwt.JsonWebTokenError('Token refresh sudah tidak berlaku');
   }
@@ -65,10 +68,18 @@ function revokeRefreshToken(jti) {
   return activeRefreshTokens.delete(jti);
 }
 
+function revokeUserRefreshTokens(userId) {
+  const normalizedUserId = String(userId);
+  for (const [jti, session] of activeRefreshTokens.entries()) {
+    if (session.userId === normalizedUserId) activeRefreshTokens.delete(jti);
+  }
+}
+
 module.exports = {
   activeRefreshTokens,
   issueTokenPair,
   revokeRefreshToken,
+  revokeUserRefreshTokens,
   signAccessToken,
   verifyAccess,
   verifyRefresh

@@ -40,7 +40,8 @@ export default function CompetitionDetailPage() {
   const query = useCompetition(id);
   const statusMutation = useChangeCompetitionStatus(id);
   const [selectedStatus, setSelectedStatus] = useState('');
-  const canManage = ['admin_pka', 'super_admin'].includes(user?.role);
+  const basePath = user?.role === 'competition_organizer' ? '/organizer/competitions' : '/admin/competitions';
+  const canManage = ['admin_pka', 'super_admin', 'competition_organizer'].includes(user?.role);
 
   if (query.isPending) return <Spinner fullScreen label="Memuat detail kompetisi..." />;
   if (query.isError) return <p role="alert" className="rounded-xl bg-rose-50 p-5 text-rose-700">Kompetisi tidak ditemukan atau gagal dimuat.</p>;
@@ -63,13 +64,13 @@ export default function CompetitionDetailPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <Link className="inline-flex items-center gap-2 text-sm text-slate-500 hover:text-indigo-600" to="/admin/competitions"><ArrowLeft size={16} /> Kembali ke daftar</Link>
+          <Link className="inline-flex items-center gap-2 text-sm text-slate-500 hover:text-indigo-600" to={basePath}><ArrowLeft size={16} /> Kembali ke daftar</Link>
           <h1 className="mt-3 text-2xl font-bold text-slate-900">{competition.name}</h1>
           <div className="mt-2 flex flex-wrap items-center gap-2"><StatusBadge status={competition.status} /><span className="text-sm text-slate-500">{competition.slug}</span></div>
         </div>
         {canManage && <div className="flex gap-2">
-          <Link to={`/admin/competitions/${id}/edit`}><Button variant="secondary"><Pencil size={16} /> Edit</Button></Link>
-          <Button type="button" variant="ghost" onClick={() => navigate('/admin/competitions')}>Kembali</Button>
+          <Link to={`${basePath}/${id}/edit`}><Button variant="secondary"><Pencil size={16} /> Edit</Button></Link>
+          <Button type="button" variant="ghost" onClick={() => navigate(basePath)}>Kembali</Button>
         </div>}
       </div>
       {canManage && <Card className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -86,7 +87,7 @@ export default function CompetitionDetailPage() {
         <Card className="space-y-5">
           {competition.poster_url
             ? <img src={getMediaUrl(competition.poster_url)} alt={`Poster ${competition.name}`} className="max-h-[28rem] w-full rounded-xl bg-slate-50 object-contain" />
-            : <div className="flex h-56 items-center justify-center rounded-xl bg-slate-100 text-sm text-slate-400">Poster belum tersedia</div>}
+            : <div className="flex h-56 items-center justify-center rounded-xl bg-slate-100 text-sm text-slate-400">Penyelenggara belum mengunggah poster.</div>}
           {competition.guidebook_url && <a className="inline-flex items-center gap-2 font-semibold text-indigo-600 hover:underline" href={getMediaUrl(competition.guidebook_url)} target="_blank" rel="noreferrer"><Download size={17} /> Unduh guidebook</a>}
         </Card>
         <div className="space-y-5">

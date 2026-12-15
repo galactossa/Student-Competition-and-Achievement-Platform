@@ -69,9 +69,17 @@ function includesCompetition(competition, where) {
       return false;
     } else if (key === 'price' && value?.[Op.gt] !== undefined && Number(competition.price) <= value[Op.gt]) {
       return false;
-    } else if (key === 'registration_deadline' && value?.[Op.lte] && competition[key] > value[Op.lte]) {
+    } else if (key === 'registration_deadline') {
+      if (value?.[Op.gt] !== undefined
+        && (!competition[key] || new Date(competition[key]).getTime() <= new Date(value[Op.gt]).getTime())) {
+        return false;
+      }
+      if (value?.[Op.lte] && (!competition[key] || new Date(competition[key]).getTime() > new Date(value[Op.lte]).getTime())) {
+        return false;
+      }
+    } else if (key === 'created_by' && Number(competition[key]) !== Number(value)) {
       return false;
-    } else if (!['status', 'name', 'organizer', 'category_id', 'price', 'registration_deadline'].includes(key)
+    } else if (!['status', 'name', 'organizer', 'category_id', 'price', 'registration_deadline', 'created_by'].includes(key)
       && competition[key] !== value) {
       return false;
     }
@@ -124,6 +132,21 @@ beforeEach(() => {
     competitions.push(item);
     return item;
   });
+  models.Competition.update = jest.fn(async (values, { where }) => {
+    const deadline = where.registration_deadline[Op.lte].getTime();
+    let updated = 0;
+    competitions.forEach((competition) => {
+      if (
+        competition.status === where.status &&
+        competition.registration_deadline &&
+        new Date(competition.registration_deadline).getTime() <= deadline
+      ) {
+        Object.assign(competition, values);
+        updated += 1;
+      }
+    });
+    return [updated];
+  });
   models.Competition.findAndCountAll = jest.fn(async ({ where, limit, offset }) => {
     const rows = filterCompetitions(where);
     return { count: rows.length, rows: rows.slice(offset, offset + limit) };
@@ -136,6 +159,7 @@ beforeEach(() => {
   models.Competition.count = jest.fn(async ({ where } = {}) => (
     competitions.filter((item) => item.category_id === where?.category_id).length
   ));
+  models.Team.count = jest.fn(async () => 0);
   models.CompetitionCategory.findByPk = jest.fn(async (id) => categories.find((item) => item.id === Number(id)) || null);
   models.CompetitionCategory.findOne = jest.fn(async ({ where }) => {
     const conditions = where[Op.and];
@@ -238,6 +262,78 @@ describe('Competition management API', () => {
     expect(search.body.data[0].name).toBe('Cyber Challenge');
   });
 
+  test('bulk closes expired open registrations before admin and public listings', async () => {
+    competitions.push(
+      {
+        id: 1,
+        name: 'Expired Admin Event',
+        organizer: 'SCAP',
+        category_id: 1,
+        status: 'registration_open',
+        registration_deadline: new Date(Date.now() - 60_000)
+      },
+      {
+        id: 2,
+        name: 'Future Event',
+        organizer: 'SCAP',
+        category_id: 1,
+        status: 'registration_open',
+        registration_deadline: new Date(Date.now() + 24 * 60 * 60 * 1000)
+      }
+    );
+
+    const adminList = await request(app).get('/api/competitions').set(authorized());
+    expect(adminList.status).toBe(200);
+    expect(competitions[0].status).toBe('registration_closed');
+    expect(competitions[1].status).toBe('registration_open');
+
+    competitions.push({
+      id: 3,
+      name: 'Expired Public Event',
+      organizer: 'SCAP',
+      category_id: 1,
+      status: 'registration_open',
+      registration_deadline: new Date(Date.now() - 60_000)
+    });
+    const publicList = await request(app).get('/api/public/competitions');
+
+    expect(publicList.status).toBe(200);
+    expect(publicList.body.data.map(({ name }) => name)).toEqual(['Future Event']);
+    expect(competitions[2].status).toBe('registration_closed');
+    expect(models.Competition.update).toHaveBeenCalledTimes(2);
+    expect(models.Competition.update).toHaveBeenCalledWith(
+      { status: 'registration_closed' },
+      {
+        where: {
+          status: 'registration_open',
+          registration_deadline: { [Op.lte]: expect.any(Date) }
+        }
+      }
+    );
+  });
+
+  test('penyelenggara hanya dapat melihat kompetisi yang dibuatnya', async () => {
+    competitions.push(
+      record(models.Competition, {
+        id: 1, name: 'Kompetisi Saya', organizer: 'Penyelenggara',
+        category_id: 1, status: 'draft', created_by: testUser.id
+      }, competitions),
+      record(models.Competition, {
+        id: 2, name: 'Kompetisi Lain', organizer: 'Penyelenggara Lain',
+        category_id: 1, status: 'draft', created_by: 99
+      }, competitions)
+    );
+
+    const list = await request(app).get('/api/competitions').set(authorized('competition_organizer'));
+    const otherCompetition = await request(app).get('/api/competitions/2')
+      .set(authorized('competition_organizer'));
+
+    expect(list.status).toBe(200);
+    expect(list.body.data.map(({ name }) => name)).toEqual(['Kompetisi Saya']);
+    expect(models.Competition.findAndCountAll.mock.calls[0][0].where.created_by).toBe(String(testUser.id));
+    expect(otherCompetition.status).toBe(404);
+  });
+
   test('applies default pagination values', async () => {
     const response = await request(app).get('/api/competitions').set(authorized());
     expect(response.status).toBe(200);
@@ -254,6 +350,33 @@ describe('Competition management API', () => {
       draft: 2,
       byStatus: { draft: 2, published: 1, registration_open: 3 }
     });
+  });
+
+  test('closes expired registrations before aggregating admin status statistics', async () => {
+    competitions.push(
+      { id: 1, status: 'registration_open', registration_deadline: new Date(Date.now() - 60_000) },
+      { id: 2, status: 'registration_open', registration_deadline: new Date(Date.now() + 60_000) },
+      { id: 3, status: 'published', registration_deadline: new Date(Date.now() + 60_000) }
+    );
+    models.Competition.findAll = jest.fn(async () => {
+      const byStatus = competitions.reduce((counts, { status }) => {
+        counts[status] = (counts[status] || 0) + 1;
+        return counts;
+      }, {});
+      return Object.entries(byStatus).map(([status, count]) => ({ status, count: String(count) }));
+    });
+
+    const response = await request(app).get('/api/competitions/stats').set(authorized());
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.byStatus).toEqual({
+      registration_closed: 1,
+      registration_open: 1,
+      published: 1
+    });
+    expect(models.Competition.update).toHaveBeenCalledTimes(1);
+    expect(models.Competition.update.mock.invocationCallOrder[0])
+      .toBeLessThan(models.Competition.findAll.mock.invocationCallOrder[0]);
   });
 
   test('returns an admin detail with category and creator associations', async () => {
@@ -329,7 +452,7 @@ describe('Competition management API', () => {
     registrations.push({ competition_id: 1 });
     const response = await request(app).delete('/api/competitions/1').set(authorized());
     expect(response.status).toBe(409);
-    expect(response.body.message).toMatch(/sudah punya peserta\/submission/);
+    expect(response.body.message).toMatch(/peserta, tim, submission, atau hasil/);
   });
 
   test('prevents deleting competitions with a submission', async () => {
@@ -341,8 +464,42 @@ describe('Competition management API', () => {
   test('publishes only discovery statuses and omits sensitive fields', async () => {
     competitions.push(
       { id: 1, name: 'Draft Event', organizer: 'SCAP', category_id: 1, status: 'draft', created_by: 10 },
-      { id: 2, name: 'Open Event', slug: 'open-event', organizer: 'SCAP', category_id: 1, status: 'published', created_by: 10 },
-      { id: 3, name: 'Completed Event', organizer: 'SCAP', category_id: 1, status: 'completed', created_by: 10 }
+      {
+        id: 2,
+        name: 'Open Event',
+        slug: 'open-event',
+        organizer: 'SCAP',
+        category_id: 1,
+        status: 'published',
+        registration_deadline: new Date(Date.now() + 24 * 60 * 60 * 1000),
+        created_by: 10
+      },
+      {
+        id: 3,
+        name: 'Completed Event',
+        organizer: 'SCAP',
+        category_id: 1,
+        status: 'completed',
+        registration_deadline: new Date(Date.now() - 24 * 60 * 60 * 1000),
+        created_by: 10
+      },
+      {
+        id: 4,
+        name: 'Expired Registration',
+        organizer: 'SCAP',
+        category_id: 1,
+        status: 'published',
+        registration_deadline: new Date(Date.now() - 60 * 60 * 1000),
+        created_by: 10
+      },
+      {
+        id: 5,
+        name: 'Missing Deadline',
+        organizer: 'SCAP',
+        category_id: 1,
+        status: 'registration_open',
+        created_by: 10
+      }
     );
     const list = await request(app).get('/api/public/competitions');
     expect(list.status).toBe(200);
@@ -350,8 +507,23 @@ describe('Competition management API', () => {
     expect(list.body.meta).toEqual({ page: 1, limit: 6, total: 1, totalPages: 1 });
     expect(models.Competition.findAndCountAll.mock.calls[0][0]).toEqual(expect.objectContaining({
       attributes: expect.arrayContaining(['start_date', 'end_date']),
+      where: expect.objectContaining({
+        status: { [Op.in]: ['published', 'registration_open'] },
+        registration_deadline: { [Op.gt]: expect.any(Date) }
+      }),
       include: [expect.objectContaining({ as: 'category', attributes: ['id', 'name'] })]
     }));
+
+    const archive = await request(app).get('/api/public/competitions?include_all=true');
+    expect(archive.status).toBe(200);
+    expect(archive.body.data.map(({ name }) => name)).toEqual([
+      'Open Event',
+      'Completed Event',
+      'Expired Registration',
+      'Missing Deadline'
+    ]);
+    const invalidArchiveFlag = await request(app).get('/api/public/competitions?include_all=maybe');
+    expect(invalidArchiveFlag.status).toBe(422);
 
     const detail = await request(app).get('/api/public/competitions/open-event');
     expect(detail.status).toBe(200);
@@ -362,19 +534,23 @@ describe('Competition management API', () => {
     competitions.push(
       {
         id: 1, name: 'Cyber Nasional', organizer: 'SCAP', category_id: 1,
-        status: 'published', level: 'Nasional', price: 0, registration_deadline: '2027-01-20'
+        status: 'published', level: 'Nasional', price: 0,
+        registration_deadline: new Date(Date.now() + 20 * 24 * 60 * 60 * 1000).toISOString()
       },
       {
         id: 2, name: 'Cyber Regional', organizer: 'SCAP', category_id: 1,
-        status: 'registration_open', level: 'Regional', price: 50000, registration_deadline: '2027-02-20'
+        status: 'registration_open', level: 'Regional', price: 50000,
+        registration_deadline: new Date(Date.now() + 25 * 24 * 60 * 60 * 1000).toISOString()
       },
       {
         id: 3, name: 'Music Nasional', organizer: 'Music Org', category_id: 1,
-        status: 'result_announced', level: 'Nasional', price: 10000, registration_deadline: '2027-01-10'
+        status: 'result_announced', level: 'Nasional', price: 10000,
+        registration_deadline: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString()
       },
       {
         id: 4, name: 'Late Cyber', organizer: 'SCAP', category_id: 1,
-        status: 'published', level: 'Nasional', price: 10000, registration_deadline: '2027-01-15T16:30:00Z'
+        status: 'published', level: 'Nasional', price: 10000,
+        registration_deadline: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString()
       }
     );
 
@@ -382,12 +558,13 @@ describe('Competition management API', () => {
     const free = await request(app).get('/api/public/competitions?is_free=true');
     const paid = await request(app).get('/api/public/competitions?is_free=false');
     const search = await request(app).get('/api/public/competitions?q=cyber');
-    const deadline = await request(app).get('/api/public/competitions?deadline_before=2027-01-15');
-    expect(level.body.data.map(({ name }) => name)).toEqual(['Cyber Nasional', 'Music Nasional', 'Late Cyber']);
+    const deadlineBefore = new Date(Date.now() + 15 * 24 * 60 * 60 * 1000);
+    const deadline = await request(app).get(`/api/public/competitions?deadline_before=${deadlineBefore.toISOString().slice(0, 10)}`);
+    expect(level.body.data.map(({ name }) => name)).toEqual(['Cyber Nasional', 'Late Cyber']);
     expect(free.body.data.map(({ name }) => name)).toEqual(['Cyber Nasional']);
-    expect(paid.body.data.map(({ name }) => name)).toEqual(['Cyber Regional', 'Music Nasional', 'Late Cyber']);
+    expect(paid.body.data.map(({ name }) => name)).toEqual(['Cyber Regional', 'Late Cyber']);
     expect(search.body.data.map(({ name }) => name)).toEqual(['Cyber Nasional', 'Cyber Regional', 'Late Cyber']);
-    expect(deadline.body.data.map(({ name }) => name)).toEqual(['Music Nasional', 'Late Cyber']);
+    expect(deadline.body.data.map(({ name }) => name)).toEqual(['Late Cyber']);
   });
 
   test('filters public discovery by participation type', async () => {

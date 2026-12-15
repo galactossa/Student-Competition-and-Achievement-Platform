@@ -17,7 +17,10 @@ const schema = z.object({
 });
 
 export function dashboardForRole(role) {
-  return role === 'mahasiswa' ? '/student/dashboard' : '/admin/dashboard';
+  if (role === 'mahasiswa') return '/student/dashboard';
+  if (role === 'pembina') return '/pembina/dashboard';
+  if (role === 'competition_organizer') return '/organizer/dashboard';
+  return '/admin/dashboard';
 }
 
 export function safeRedirectPath(candidate) {
@@ -98,6 +101,7 @@ export default function LoginPage() {
             </button>
           </div>
           {errors.root && <p role="alert" className="text-sm text-rose-600">{errors.root.message}</p>}
+          <div className="-mt-2 text-right"><Link className="text-sm font-semibold text-orange-600 hover:text-orange-700" to="/forgot-password">Lupa password?</Link></div>
           <Button className="w-full !rounded-lg !bg-orange-500 !text-white hover:!bg-orange-600" size="lg" type="submit" loading={isSubmitting || mutation.isPending}>Masuk</Button>
         </form>
         <p className="mt-6 text-center text-sm text-slate-600">

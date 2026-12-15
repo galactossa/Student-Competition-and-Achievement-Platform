@@ -18,8 +18,13 @@ const achievementDocumentParamsSchema = achievementIdParamsSchema.extend({
   documentType: z.enum(['certificate', 'evidence'])
 });
 
+const publicPortfolioSlugSchema = z.object({
+  slug: z.string().trim().min(1).max(100)
+});
+
 module.exports = {
   achievementDocumentParamsSchema,
   achievementIdParamsSchema,
-  achievementListQuerySchema
+  achievementListQuerySchema,
+  publicPortfolioSlugSchema
 };

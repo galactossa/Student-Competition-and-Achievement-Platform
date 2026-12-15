@@ -84,6 +84,15 @@ export default function ExploreCompetitionPage() {
   const categoriesQuery = usePublicCategories();
   const competitions = competitionsQuery.data?.data || [];
   const meta = competitionsQuery.data?.meta || { page: filters.page, total: 0, totalPages: 0 };
+  const hasActiveFilters = Boolean(
+    filters.q ||
+    filters.category_id ||
+    filters.level ||
+    filters.mode ||
+    filters.is_free ||
+    filters.deadline ||
+    filters.participation_type
+  );
 
   function applyFilters(nextFilters) {
     const next = new URLSearchParams(searchParams);
@@ -111,7 +120,7 @@ export default function ExploreCompetitionPage() {
   return (
     <div className="min-h-screen bg-[#1A233A] pb-16">
       <CompetitionPageHero
-        title="Explore Competitions"
+        title="Jelajahi Kompetisi"
         description="Temukan kompetisi yang sesuai dengan minat dan rencana prestasimu."
       />
 
@@ -146,8 +155,12 @@ export default function ExploreCompetitionPage() {
             ) : competitions.length === 0 ? (
               <Card className="flex min-h-64 flex-col items-center justify-center text-center">
                 <SearchX size={38} className="text-slate-400" aria-hidden="true" />
-                <h2 className="mt-3 font-bold text-slate-800">Tidak ada kompetisi yang cocok dengan filter.</h2>
-                <p className="mt-1 text-sm text-slate-500">Coba ubah kata pencarian atau reset filter.</p>
+                <h2 className="mt-3 max-w-xl font-bold text-slate-800">
+                  {hasActiveFilters
+                    ? 'Tidak ada kompetisi yang cocok dengan filter.'
+                    : 'Belum ada kompetisi yang sedang dibuka untuk pendaftaran saat ini. Silakan cek kembali nanti.'}
+                </h2>
+                {hasActiveFilters && <p className="mt-1 text-sm text-slate-500">Coba ubah kata pencarian atau reset filter.</p>}
                 <button type="button" onClick={resetFilters} className="mt-3 text-sm font-semibold text-orange-600 hover:underline">Reset filter</button>
               </Card>
             ) : (

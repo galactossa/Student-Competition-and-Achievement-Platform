@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthContext } from '../../contexts/AuthContext';
-import LoginPage from './LoginPage';
+import LoginPage, { dashboardForRole } from './LoginPage';
 
 function renderLogin({ initialEntries = ['/login'], login = vi.fn() } = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
@@ -23,6 +23,11 @@ function renderLogin({ initialEntries = ['/login'], login = vi.fn() } = {}) {
 }
 
 describe('LoginPage', () => {
+  it('mengarahkan role khusus ke dashboard masing-masing', () => {
+    expect(dashboardForRole('pembina')).toBe('/pembina/dashboard');
+    expect(dashboardForRole('competition_organizer')).toBe('/organizer/dashboard');
+  });
+
   it('renders email and password form', () => {
     renderLogin();
     expect(screen.getByRole('heading', { name: 'Masuk ke Akun' })).toBeInTheDocument();

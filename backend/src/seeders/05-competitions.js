@@ -37,17 +37,28 @@ module.exports = {
       }
 
       const slug = competition.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-      const deadlineDays = index % 3 === 0 ? -10 - index : 12 + index;
+      const deadlineDays = competition.status === 'registration_open'
+        ? 30 + index
+        : index % 3 === 0 ? -10 - index : 12 + index;
+      const currentDate = new Date();
+      const scheduleDate = competition.status === 'registration_open'
+        ? (days) => {
+          const date = new Date(currentDate);
+          date.setUTCDate(date.getUTCDate() + days);
+          date.setUTCHours(12, 0, 0, 0);
+          return date;
+        }
+        : daysFromBase;
       const attributes = {
         ...competitionAttributes,
         category_id: category.id,
         slug,
         organizer: `${competition.level} ${categoryName} Committee`,
         description: `${competition.name} merupakan ajang pengembangan prestasi mahasiswa tingkat ${competition.level.toLowerCase()}.`,
-        start_date: daysFromBase(deadlineDays + 5),
-        end_date: daysFromBase(deadlineDays + 7),
-        registration_deadline: daysFromBase(deadlineDays),
-        submission_deadline: daysFromBase(deadlineDays + 3),
+        start_date: scheduleDate(deadlineDays + 5),
+        end_date: scheduleDate(deadlineDays + 7),
+        registration_deadline: scheduleDate(deadlineDays),
+        submission_deadline: scheduleDate(deadlineDays + 3),
         result_date: competition.status === 'completed' ? daysFromBase(-20 - index) : null,
         location: index % 2 === 0 ? 'Kampus Utama' : 'Daring',
         mode: index % 3 === 0 ? 'hybrid' : index % 2 === 0 ? 'offline' : 'online',
@@ -60,7 +71,21 @@ module.exports = {
         price: 0,
         created_by: admin.id
       };
-      await ensure(Competition, { slug }, attributes);
+      const seededCompetition = await ensure(Competition, { slug }, attributes);
+      if (
+        competition.status === 'registration_open' &&
+        ['registration_open', 'registration_closed'].includes(seededCompetition.status) &&
+        (!seededCompetition.registration_deadline ||
+          new Date(seededCompetition.registration_deadline).getTime() <= Date.now())
+      ) {
+        await seededCompetition.update({
+          status: 'registration_open',
+          start_date: attributes.start_date,
+          end_date: attributes.end_date,
+          registration_deadline: attributes.registration_deadline,
+          submission_deadline: attributes.submission_deadline
+        });
+      }
     }
   },
 

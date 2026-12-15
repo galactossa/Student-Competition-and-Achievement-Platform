@@ -92,7 +92,10 @@ export default function RegisterPage() {
         <form className="mt-7 grid grid-cols-1 gap-4 sm:grid-cols-2" noValidate onSubmit={handleSubmit(onSubmit)}>
           <div className="sm:col-span-2"><Input label="Nama Lengkap" autoComplete="name" placeholder="Nama Anda" icon={<UserRound />} error={errors.name?.message} {...register('name')} /></div>
           <div className="sm:col-span-2"><Input label="Email" type="email" autoComplete="email" placeholder="nama@email.com" icon={<Mail />} error={errors.email?.message} {...register('email')} /></div>
-          <Input label="Password" type="password" autoComplete="new-password" icon={<LockKeyhole />} error={errors.password?.message} {...register('password')} />
+          <div>
+            <Input label="Password" type="password" autoComplete="new-password" icon={<LockKeyhole />} error={errors.password?.message} {...register('password')} />
+            <p id="password-requirements" className="mt-1.5 text-xs text-slate-500">Minimal 8 karakter, mengandung huruf dan angka.</p>
+          </div>
           <Input label="Konfirmasi Password" type="password" autoComplete="new-password" icon={<LockKeyhole />} error={errors.confirmPassword?.message} {...register('confirmPassword')} />
           <div>
             <Input label="NIM (opsional)" inputMode="numeric" placeholder="8–20 digit" error={errors.nim?.message} {...register('nim')} />
@@ -106,6 +109,7 @@ export default function RegisterPage() {
             {programStudiesQuery.isError && <p className="mt-1.5 text-sm text-rose-600" role="alert">Daftar program studi gagal dimuat. <button type="button" onClick={() => programStudiesQuery.refetch()} className="font-semibold underline">Coba lagi</button></p>}
             {errors.program_studi && <p className="mt-1.5 text-sm text-rose-600">{errors.program_studi.message}</p>}
           </div>
+          <p className="rounded-lg bg-orange-50 p-3 text-sm text-orange-900 sm:col-span-2">NIM dan Program Studi harus diisi bersamaan (atau dikosongkan keduanya).</p>
           <div className="sm:col-span-2"><Input label="Angkatan (opsional)" type="number" min="1900" max="2100" placeholder="2024" error={errors.angkatan?.message} {...register('angkatan')} /></div>
           {errors.root && <p className="sm:col-span-2 text-sm text-rose-600" role="alert">{errors.root.message}</p>}
           <Button className="w-full !rounded-lg !bg-orange-500 !text-white hover:!bg-orange-600 sm:col-span-2" size="lg" type="submit" loading={isSubmitting || mutation.isPending}>Daftar</Button>

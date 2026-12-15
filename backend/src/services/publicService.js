@@ -10,12 +10,13 @@ const {
   Student,
   User
 } = require('../models');
+const { registerableCompetitionStatuses } = require('./competitionService');
 const AppError = require('../utils/appError');
 const PROGRAM_STUDIES = require('../constants/programStudies');
 const uploadDirectory = path.resolve(__dirname, '../../uploads');
 const publicDocumentTypes = {
-  certificate: { folder: 'certificates', field: 'certificate_url' },
-  evidence: { folder: 'achievements', field: 'evidence_url' }
+  certificate: { folders: ['certificates', 'achievements'], field: 'certificate_url' },
+  evidence: { folders: ['achievements'], field: 'evidence_url' }
 };
 const publicDocumentMimeTypes = {
   '.jpg': 'image/jpeg',
@@ -45,17 +46,25 @@ function getDocumentMimeType(reference) {
 function isPublicDocumentReference(reference, documentType) {
   const document = publicDocumentTypes[documentType];
   if (!document || typeof reference !== 'string') return false;
-  const prefix = `/uploads/${document.folder}/`;
-  if (!reference.startsWith(prefix)) return false;
-  const filename = reference.slice(prefix.length);
-  return Boolean(
-    filename &&
-    filename !== '.' &&
-    filename !== '..' &&
-    !filename.includes('/') &&
-    !filename.includes('\\') &&
-    getDocumentMimeType(filename)
-  );
+  return document.folders.some((folder) => {
+    const prefix = `/uploads/${folder}/`;
+    if (!reference.startsWith(prefix)) return false;
+    const filename = reference.slice(prefix.length);
+    return Boolean(
+      filename &&
+      filename !== '.' &&
+      filename !== '..' &&
+      !filename.includes('/') &&
+      !filename.includes('\\') &&
+      getDocumentMimeType(filename)
+    );
+  });
+}
+
+function getDocumentFolder(reference, documentType) {
+  return publicDocumentTypes[documentType]?.folders.find((folder) => (
+    reference.startsWith(`/uploads/${folder}/`)
+  )) || null;
 }
 
 function getDocumentReference(achievement, documentType) {
@@ -81,7 +90,9 @@ function achievementIncludes() {
       include: [{
         model: Student,
         as: 'student',
-        attributes: ['program_studi', 'photo_url']
+        attributes: ['nim', 'program_studi', 'photo_url', 'is_public', 'slug'],
+        where: { is_public: true },
+        required: true
       }]
     },
     {
@@ -111,7 +122,12 @@ function serializeAchievement(item) {
     id: achievement.id,
     student_name: achievement.user?.name || null,
     program_studi: achievement.user?.student?.program_studi || null,
-    photo_url: achievement.user?.student?.photo_url || null,
+    photo_url: achievement.user?.student?.is_public
+      && achievement.user.student.slug
+      && (!achievement.user.student.nim
+        || !achievement.user.student.slug.includes(String(achievement.user.student.nim)))
+      ? `/api/public/portfolio/${encodeURIComponent(achievement.user.student.slug)}/photo`
+      : null,
     competition_name: achievement.competition?.name || null,
     level: achievement.level || null,
     organizer: achievement.organizer || null,
@@ -125,6 +141,99 @@ function serializeAchievement(item) {
       ? getDocumentMimeType(evidenceReference)
       : null
   };
+}
+
+function getMedalCounts(achievements) {
+  return achievements.reduce((counts, achievement) => {
+    if (achievement.result_type !== 'winner') return counts;
+    const position = Number(achievement.position);
+    if (position === 1) counts.gold += 1;
+    if (position === 2) counts.silver += 1;
+    if (position === 3) counts.bronze += 1;
+    return counts;
+  }, { gold: 0, silver: 0, bronze: 0 });
+}
+
+async function findPublicStudent(slug) {
+  const student = await Student.findOne({
+    where: { slug, is_public: true },
+    attributes: ['id', 'user_id', 'nim', 'program_studi', 'photo_url', 'bio', 'slug'],
+    include: [{ model: User, as: 'user', attributes: ['name'] }]
+  });
+  if (!student) throw new AppError('Portofolio tidak ditemukan.', 404);
+  const result = plain(student);
+  if (result.nim && result.slug?.includes(String(result.nim))) {
+    throw new AppError('Portofolio tidak ditemukan.', 404);
+  }
+  return result;
+}
+
+async function getPortfolio(slug) {
+  const student = await findPublicStudent(slug);
+  const achievements = await Achievement.findAll({
+    where: { user_id: student.user_id, status: 'verified' },
+    attributes: ['id', 'date', 'level', 'organizer', 'skkm_points'],
+    include: [
+      { model: Competition, as: 'competition', attributes: ['name'] },
+      { model: Result, as: 'result', attributes: ['title', 'result_type', 'position'] }
+    ],
+    order: [['date', 'DESC']]
+  });
+  const items = achievements.map((item) => {
+    const achievement = plain(item);
+    return {
+      id: achievement.id,
+      title: achievement.result?.title || 'Prestasi Terverifikasi',
+      competition_name: achievement.competition?.name || null,
+      level: achievement.level,
+      organizer: achievement.organizer,
+      date: achievement.date,
+      result_type: achievement.result?.result_type || null,
+      position: achievement.result?.position || null,
+      skkm_points: achievement.skkm_points
+    };
+  });
+
+  return {
+    profile: {
+      name: student.user?.name || 'Mahasiswa',
+      program_studi: student.program_studi,
+      bio: student.bio,
+      slug: student.slug,
+      photo_url: student.photo_url
+        ? `/api/public/portfolio/${encodeURIComponent(student.slug)}/photo`
+        : null
+    },
+    medals: getMedalCounts(items),
+    achievements: items
+  };
+}
+
+async function getPortfolioPhoto(slug) {
+  const student = await findPublicStudent(slug);
+  const prefix = '/uploads/students/';
+  if (typeof student.photo_url !== 'string' || !student.photo_url.startsWith(prefix)) {
+    throw new AppError('Foto profil tidak tersedia.', 404);
+  }
+  const filename = student.photo_url.slice(prefix.length);
+  if (!filename || path.basename(filename) !== filename) {
+    throw new AppError('Foto profil tidak tersedia.', 404);
+  }
+  const mimeType = publicDocumentMimeTypes[path.extname(filename).toLowerCase()];
+  if (!mimeType || !mimeType.startsWith('image/')) {
+    throw new AppError('Foto profil tidak tersedia.', 404);
+  }
+  const directory = path.resolve(uploadDirectory, 'students');
+  const filePath = path.resolve(directory, filename);
+  if (path.dirname(filePath) !== directory) throw new AppError('Foto profil tidak tersedia.', 404);
+  try {
+    const file = await fs.lstat(filePath);
+    if (!file.isFile()) throw new AppError('Foto profil tidak tersedia.', 404);
+  } catch (error) {
+    if (error.code === 'ENOENT') throw new AppError('Foto profil tidak tersedia.', 404);
+    throw error;
+  }
+  return { filePath, mimeType };
 }
 
 async function listAchievements(limit = 6) {
@@ -155,16 +264,31 @@ async function getAchievementDocument(id, documentType) {
   const document = publicDocumentTypes[documentType];
   if (!document) throw new AppError('Dokumen tidak ditemukan.', 404);
 
+  const includes = [{
+    model: User,
+    as: 'user',
+    attributes: ['id'],
+    include: [{
+      model: Student,
+      as: 'student',
+      attributes: ['id'],
+      where: { is_public: true },
+      required: true
+    }],
+    required: true
+  }];
+  if (documentType === 'certificate') {
+    includes.push({
+      model: Certificate,
+      as: 'certificate',
+      attributes: ['file_url']
+    });
+  }
+
   const achievement = await Achievement.findOne({
     where: { id },
     attributes: ['id', 'status', document.field],
-    ...(documentType === 'certificate' && {
-      include: [{
-        model: Certificate,
-        as: 'certificate',
-        attributes: ['file_url']
-      }]
-    })
+    include: includes
   });
   if (!achievement || plain(achievement).status !== 'verified') {
     throw new AppError('Prestasi tidak ditemukan atau belum diverifikasi.', 404);
@@ -175,8 +299,10 @@ async function getAchievementDocument(id, documentType) {
     throw new AppError('Dokumen tidak tersedia.', 404);
   }
 
-  const filename = reference.slice(`/uploads/${document.folder}/`.length);
-  const directory = path.resolve(uploadDirectory, document.folder);
+  const folder = getDocumentFolder(reference, documentType);
+  if (!folder) throw new AppError('Dokumen tidak tersedia.', 404);
+  const filename = reference.slice(`/uploads/${folder}/`.length);
+  const directory = path.resolve(uploadDirectory, folder);
   const filePath = path.resolve(directory, filename);
   if (path.dirname(filePath) !== directory) throw new AppError('Dokumen tidak tersedia.', 404);
 
@@ -192,8 +318,14 @@ async function getAchievementDocument(id, documentType) {
 }
 
 async function getPublicStats() {
-  const [totalCompetitions, totalAchievements, activeProgramRows] = await Promise.all([
+  const [totalCompetitions, activeCompetitions, totalAchievements, activeProgramRows] = await Promise.all([
     Competition.count({ where: { status: { [Op.in]: publicCompetitionStatuses } } }),
+    Competition.count({
+      where: {
+        status: { [Op.in]: registerableCompetitionStatuses },
+        registration_deadline: { [Op.gt]: new Date() }
+      }
+    }),
     Achievement.count({ where: { status: 'verified' } }),
     sequelize.query(
       `SELECT students.program_studi AS program_studi, COUNT(achievements.id) AS achievement_count
@@ -209,6 +341,7 @@ async function getPublicStats() {
 
   return {
     total_competitions: totalCompetitions,
+    active_competitions: activeCompetitions,
     total_achievements: totalAchievements,
     most_active_program_study: activeProgramRows[0]?.program_studi || null
   };
@@ -221,6 +354,8 @@ function getProgramStudies() {
 module.exports = {
   getAchievement,
   getAchievementDocument,
+  getPortfolio,
+  getPortfolioPhoto,
   getPublicStats,
   getProgramStudies,
   listAchievements,

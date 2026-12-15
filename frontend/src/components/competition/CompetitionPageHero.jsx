@@ -6,8 +6,8 @@ export default function CompetitionPageHero({ title, breadcrumb = false, descrip
     ? breadcrumb
     : breadcrumb
       ? [
-        { label: 'Home', to: '/' },
-        { label: 'Explore Competitions', to: '/competitions' },
+        { label: 'Beranda', to: '/' },
+        { label: 'Jelajahi Kompetisi', to: '/competitions' },
         { label: title }
       ]
       : [];

@@ -1,6 +1,10 @@
 import Input from '../ui/Input';
 import Select from '../ui/Select';
 import Button from '../ui/Button';
+import { formatStatus } from '../../utils/formatStatus';
+
+const modes = ['online', 'offline', 'hybrid'];
+const statuses = ['draft', 'published', 'registration_open', 'registration_closed', 'submission', 'competition', 'result_announced', 'completed'];
 
 export default function CompetitionFilter({ filters, categories, onChange, onReset }) {
   return (
@@ -16,11 +20,11 @@ export default function CompetitionFilter({ filters, categories, onChange, onRes
       </Select>
       <Select aria-label="Mode" value={filters.mode} onChange={(event) => onChange('mode', event.target.value)}>
         <option value="">Semua mode</option>
-        {['online', 'offline', 'hybrid'].map((mode) => <option key={mode}>{mode}</option>)}
+        {modes.map((mode) => <option key={mode} value={mode}>{formatStatus(mode)}</option>)}
       </Select>
       <Select aria-label="Status" value={filters.status} onChange={(event) => onChange('status', event.target.value)}>
         <option value="">Semua status</option>
-        {['draft', 'published', 'registration_open', 'registration_closed', 'submission', 'competition', 'result_announced', 'completed'].map((status) => <option key={status}>{status}</option>)}
+        {statuses.map((status) => <option key={status} value={status}>{formatStatus(status)}</option>)}
       </Select>
       <Button variant="secondary" onClick={onReset}>Reset filter</Button>
     </section>

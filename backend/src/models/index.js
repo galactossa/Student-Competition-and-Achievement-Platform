@@ -33,11 +33,32 @@ const User = define('User', 'users', {
   email: { type: DataTypes.STRING(150), allowNull: false, unique: true },
   password: { type: DataTypes.STRING(255), allowNull: false },
   role: {
-    type: DataTypes.ENUM('super_admin', 'admin_pka', 'mahasiswa', 'verifier', 'pimpinan', 'prodi'),
+    type: DataTypes.ENUM(
+      'super_admin',
+      'admin_pka',
+      'mahasiswa',
+      'verifier',
+      'pimpinan',
+      'prodi',
+      'pembina',
+      'competition_organizer'
+    ),
     allowNull: false,
     defaultValue: 'mahasiswa'
   },
+  nidn: { type: DataTypes.STRING(30), allowNull: true },
+  nip: { type: DataTypes.STRING(30), allowNull: true },
+  program_studi: { type: DataTypes.STRING(100), allowNull: true },
+  jabatan: { type: DataTypes.STRING(100), allowNull: true },
   isActive: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true }
+});
+
+const PasswordReset = define('PasswordReset', 'password_resets', {
+  id: { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
+  user_id: { ...fk('users'), unique: true },
+  token_hash: { type: DataTypes.STRING(64), allowNull: false, unique: true },
+  expires_at: { type: DataTypes.DATE, allowNull: false },
+  used_at: { type: DataTypes.DATE, allowNull: true }
 });
 
 const isBcryptHash = (value) => /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/.test(value);
@@ -131,11 +152,34 @@ const Competition = define('Competition', 'competitions', {
   ]
 });
 
+const Gallery = define('Gallery', 'galleries', {
+  id: { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
+  title: { type: DataTypes.STRING(200), allowNull: false },
+  description: { type: DataTypes.TEXT, allowNull: true },
+  image_url: { type: DataTypes.STRING(255), allowNull: false },
+  competition_id: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+    references: { model: 'competitions', key: 'id' },
+    onDelete: 'SET NULL',
+    onUpdate: 'CASCADE'
+  },
+  uploaded_by: {
+    type: DataTypes.INTEGER,
+    allowNull: false,
+    references: { model: 'users', key: 'id' },
+    onDelete: 'RESTRICT',
+    onUpdate: 'CASCADE'
+  }
+});
+
 const Team = define('Team', 'teams', {
   id: { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
   competition_id: fk('competitions'),
   leader_id: fk('users'),
   name: { type: DataTypes.STRING(150), allowNull: false },
+  description: { type: DataTypes.TEXT, allowNull: true },
+  logo_url: { type: DataTypes.STRING(255), allowNull: true },
   team_code: { type: DataTypes.STRING(50), allowNull: false, unique: true },
   status: {
     type: DataTypes.ENUM('draft', 'pending_approval', 'approved', 'rejected'),
@@ -145,6 +189,10 @@ const Team = define('Team', 'teams', {
   approved_by: setNullForeignKey('users'),
   approved_at: { type: DataTypes.DATE, allowNull: true },
   notes: { type: DataTypes.TEXT, allowNull: true }
+}, {
+  indexes: [
+    { unique: true, fields: ['competition_id', 'name'], name: 'teams_competition_name_unique' }
+  ]
 });
 
 const Registration = define('Registration', 'registrations', {
@@ -219,6 +267,7 @@ const MentorAssignment = define('MentorAssignment', 'mentor_assignments', {
 const MentorNote = define('MentorNote', 'mentor_notes', {
   id: { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
   mentor_assignment_id: fk('mentor_assignments'),
+  author_id: setNullForeignKey('users'),
   content: { type: DataTypes.TEXT, allowNull: false },
   type: {
     type: DataTypes.ENUM('comment', 'progress', 'evaluation'),
@@ -357,6 +406,19 @@ const Document = define('Document', 'documents', {
   ]
 });
 
+Team.hasMany(Document, {
+  foreignKey: 'documentable_id',
+  constraints: false,
+  scope: { documentable_type: 'Team' },
+  as: 'documents'
+});
+Document.belongsTo(Team, {
+  foreignKey: 'documentable_id',
+  constraints: false,
+  scope: { documentable_type: 'Team' },
+  as: 'team'
+});
+
 const Notification = define('Notification', 'notifications', {
   id: { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
   user_id: fk('users'),
@@ -416,6 +478,18 @@ User.hasOne(Student, {
   onDelete: 'CASCADE',
   onUpdate: 'CASCADE'
 });
+User.hasOne(PasswordReset, {
+  foreignKey: 'user_id',
+  as: 'passwordReset',
+  onDelete: 'CASCADE',
+  onUpdate: 'CASCADE'
+});
+PasswordReset.belongsTo(User, {
+  foreignKey: 'user_id',
+  as: 'user',
+  onDelete: 'CASCADE',
+  onUpdate: 'CASCADE'
+});
 Student.belongsTo(User, {
   foreignKey: 'user_id',
   as: 'user',
@@ -444,6 +518,30 @@ User.hasMany(Competition, {
 Competition.belongsTo(User, {
   foreignKey: 'created_by',
   as: 'creator',
+  onDelete: 'SET NULL',
+  onUpdate: 'CASCADE'
+});
+User.hasMany(Gallery, {
+  foreignKey: 'uploaded_by',
+  as: 'uploadedGalleryItems',
+  onDelete: 'RESTRICT',
+  onUpdate: 'CASCADE'
+});
+Gallery.belongsTo(User, {
+  foreignKey: 'uploaded_by',
+  as: 'uploader',
+  onDelete: 'RESTRICT',
+  onUpdate: 'CASCADE'
+});
+Competition.hasMany(Gallery, {
+  foreignKey: 'competition_id',
+  as: 'galleryItems',
+  onDelete: 'SET NULL',
+  onUpdate: 'CASCADE'
+});
+Gallery.belongsTo(Competition, {
+  foreignKey: 'competition_id',
+  as: 'competition',
   onDelete: 'SET NULL',
   onUpdate: 'CASCADE'
 });
@@ -524,13 +622,43 @@ User.belongsToMany(Team, {
   onDelete: 'CASCADE',
   onUpdate: 'CASCADE'
 });
-Team.hasMany(TeamMember, { foreignKey: 'team_id', onDelete: 'CASCADE', onUpdate: 'CASCADE' });
-TeamMember.belongsTo(Team, { foreignKey: 'team_id', onDelete: 'CASCADE', onUpdate: 'CASCADE' });
-User.hasMany(TeamMember, { foreignKey: 'user_id', onDelete: 'CASCADE', onUpdate: 'CASCADE' });
-TeamMember.belongsTo(User, { foreignKey: 'user_id', onDelete: 'CASCADE', onUpdate: 'CASCADE' });
+Team.hasMany(TeamMember, {
+  foreignKey: 'team_id',
+  as: 'teamMembers',
+  onDelete: 'CASCADE',
+  onUpdate: 'CASCADE'
+});
+TeamMember.belongsTo(Team, {
+  foreignKey: 'team_id',
+  as: 'team',
+  onDelete: 'CASCADE',
+  onUpdate: 'CASCADE'
+});
+User.hasMany(TeamMember, {
+  foreignKey: 'user_id',
+  as: 'teamMemberships',
+  onDelete: 'CASCADE',
+  onUpdate: 'CASCADE'
+});
+TeamMember.belongsTo(User, {
+  foreignKey: 'user_id',
+  as: 'user',
+  onDelete: 'CASCADE',
+  onUpdate: 'CASCADE'
+});
 
-Team.hasMany(TeamInvitation, { foreignKey: 'team_id', onDelete: 'CASCADE', onUpdate: 'CASCADE' });
-TeamInvitation.belongsTo(Team, { foreignKey: 'team_id', onDelete: 'CASCADE', onUpdate: 'CASCADE' });
+Team.hasMany(TeamInvitation, {
+  foreignKey: 'team_id',
+  as: 'invitations',
+  onDelete: 'CASCADE',
+  onUpdate: 'CASCADE'
+});
+TeamInvitation.belongsTo(Team, {
+  foreignKey: 'team_id',
+  as: 'team',
+  onDelete: 'CASCADE',
+  onUpdate: 'CASCADE'
+});
 User.hasMany(TeamInvitation, { ...cascade('inviter_id'), as: 'sentInvitations' });
 TeamInvitation.belongsTo(User, {
   foreignKey: 'inviter_id',
@@ -546,8 +674,18 @@ TeamInvitation.belongsTo(User, {
   onUpdate: 'CASCADE'
 });
 
-Team.hasMany(MentorAssignment, { foreignKey: 'team_id', onDelete: 'CASCADE', onUpdate: 'CASCADE' });
-MentorAssignment.belongsTo(Team, { foreignKey: 'team_id', onDelete: 'CASCADE', onUpdate: 'CASCADE' });
+Team.hasMany(MentorAssignment, {
+  foreignKey: 'team_id',
+  as: 'mentorAssignments',
+  onDelete: 'CASCADE',
+  onUpdate: 'CASCADE'
+});
+MentorAssignment.belongsTo(Team, {
+  foreignKey: 'team_id',
+  as: 'team',
+  onDelete: 'CASCADE',
+  onUpdate: 'CASCADE'
+});
 User.hasMany(MentorAssignment, { ...cascade('mentor_id'), as: 'mentorAssignments' });
 MentorAssignment.belongsTo(User, {
   foreignKey: 'mentor_id',
@@ -564,26 +702,37 @@ MentorAssignment.belongsTo(User, {
 });
 MentorAssignment.hasMany(MentorNote, {
   foreignKey: 'mentor_assignment_id',
+  as: 'mentorNotes',
   onDelete: 'CASCADE',
   onUpdate: 'CASCADE'
 });
 MentorNote.belongsTo(MentorAssignment, {
   foreignKey: 'mentor_assignment_id',
+  as: 'assignment',
   onDelete: 'CASCADE',
   onUpdate: 'CASCADE'
 });
+User.hasMany(MentorNote, { ...cascade('author_id', true), as: 'authoredMentorNotes' });
+MentorNote.belongsTo(User, {
+  foreignKey: 'author_id',
+  as: 'author',
+  onDelete: 'SET NULL',
+  onUpdate: 'CASCADE'
+});
 
-Team.hasMany(Submission, { foreignKey: 'team_id', onDelete: 'CASCADE', onUpdate: 'CASCADE' });
-Submission.belongsTo(Team, { foreignKey: 'team_id', onDelete: 'CASCADE', onUpdate: 'CASCADE' });
-User.hasMany(Submission, { foreignKey: 'user_id', onDelete: 'CASCADE', onUpdate: 'CASCADE' });
-Submission.belongsTo(User, { foreignKey: 'user_id', onDelete: 'CASCADE', onUpdate: 'CASCADE' });
+Team.hasMany(Submission, { foreignKey: 'team_id', as: 'submissions', onDelete: 'CASCADE', onUpdate: 'CASCADE' });
+Submission.belongsTo(Team, { foreignKey: 'team_id', as: 'team', onDelete: 'CASCADE', onUpdate: 'CASCADE' });
+User.hasMany(Submission, { foreignKey: 'user_id', as: 'submissions', onDelete: 'CASCADE', onUpdate: 'CASCADE' });
+Submission.belongsTo(User, { foreignKey: 'user_id', as: 'user', onDelete: 'CASCADE', onUpdate: 'CASCADE' });
 Competition.hasMany(Submission, {
   foreignKey: 'competition_id',
+  as: 'submissions',
   onDelete: 'CASCADE',
   onUpdate: 'CASCADE'
 });
 Submission.belongsTo(Competition, {
   foreignKey: 'competition_id',
+  as: 'competition',
   onDelete: 'CASCADE',
   onUpdate: 'CASCADE'
 });
@@ -595,6 +744,7 @@ Submission.hasMany(SubmissionVersion, {
 });
 SubmissionVersion.belongsTo(Submission, {
   foreignKey: 'submission_id',
+  as: 'submission',
   onDelete: 'CASCADE',
   onUpdate: 'CASCADE'
 });
@@ -682,6 +832,7 @@ UserCalendarEvent.belongsTo(Competition, {
 module.exports = {
   sequelize,
   User,
+  PasswordReset,
   Student,
   Competition,
   CompetitionCategory,
@@ -702,5 +853,6 @@ module.exports = {
   Document,
   Notification,
   AuditLog,
-  UserCalendarEvent
+  UserCalendarEvent,
+  Gallery
 };

@@ -47,6 +47,36 @@ async function getAchievementDocument(req, res, next) {
   }
 }
 
+async function getPortfolio(req, res, next) {
+  try {
+    return success(
+      res,
+      await publicService.getPortfolio(req.params.slug),
+      'Portofolio mahasiswa berhasil diambil.'
+    );
+  } catch (error) {
+    return next(error);
+  }
+}
+
+async function getPortfolioPhoto(req, res, next) {
+  try {
+    const { filePath, mimeType } = await publicService.getPortfolioPhoto(req.params.slug);
+    return res.sendFile(filePath, {
+      headers: {
+        'Cache-Control': 'no-store',
+        'Content-Type': mimeType,
+        'Cross-Origin-Resource-Policy': 'cross-origin',
+        'X-Content-Type-Options': 'nosniff'
+      }
+    }, (error) => {
+      if (error) next(error);
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 async function stats(_req, res, next) {
   try {
     return success(res, await publicService.getPublicStats(), 'Statistik publik berhasil diambil.');
@@ -62,6 +92,8 @@ function programStudies(_req, res) {
 module.exports = {
   getAchievement,
   getAchievementDocument,
+  getPortfolio,
+  getPortfolioPhoto,
   listAchievements,
   programStudies,
   stats

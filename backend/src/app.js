@@ -39,8 +39,14 @@ app.use('/uploads', (req, res, next) => {
     return error(res, 'Berkas tidak ditemukan.', 404);
   }
   const pathSegments = decodedPath.replace(/\\/g, '/').split('/').filter(Boolean);
-  if (pathSegments.some((segment) => ['certificates', 'achievements'].includes(segment.toLowerCase()))) {
-    return error(res, 'Dokumen prestasi hanya tersedia melalui URL publik yang tervalidasi.', 404);
+  if (pathSegments.some((segment) => [
+    'certificates',
+    'achievements',
+    'submissions',
+    'students',
+    'team-documents'
+  ].includes(segment.toLowerCase()))) {
+    return error(res, 'Berkas ini hanya tersedia melalui endpoint yang tervalidasi.', 404);
   }
   return next();
 }, express.static(path.join(__dirname, '../uploads'), {

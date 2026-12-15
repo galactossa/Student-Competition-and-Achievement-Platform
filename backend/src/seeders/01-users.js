@@ -17,6 +17,8 @@ module.exports = {
       { name: 'Verifier 2', email: 'verifier2@scap.test', role: 'verifier' },
       { name: 'Pimpinan Universitas', email: 'pimpinan@scap.test', role: 'pimpinan' },
       { name: 'Koordinator Program Studi', email: 'prodi@scap.test', role: 'prodi' },
+      { name: 'Pembina SCAP', email: 'pembina@scap.test', role: 'pembina' },
+      { name: 'Penyelenggara Kompetisi', email: 'organizer@scap.test', role: 'competition_organizer' },
       ...studentUsers
     ];
 
@@ -39,6 +41,8 @@ module.exports = {
           'verifier2@scap.test',
           'pimpinan@scap.test',
           'prodi@scap.test',
+          'pembina@scap.test',
+          'organizer@scap.test',
           ...studentUsers.map(({ email }) => email)
         ]
       }

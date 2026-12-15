@@ -28,8 +28,8 @@ React 18, Vite, Tailwind CSS, React Router 6, Axios, dan TanStack Query.
    npm run db:verify
    ```
 
-   Kredensial testing: `superadmin@scap.test`, `pka@scap.test`, dan akun
-   mahasiswa Faker (`@scap.test`); password semua akun `Password123!`.
+   Kredensial testing: akun demo yang tercantum di bawah memakai password
+   `Password123!`.
    Untuk menghapus dan membangun ulang database beserta data seed secara
    destruktif, jalankan `npm run db:reset` setelah menghentikan proses yang
    sedang memakai database.
@@ -101,9 +101,30 @@ Seeder membuat akun demo berikut; seluruh akun memakai password
 | Verifier | `verifier1@scap.test`, `verifier2@scap.test` |
 | Pimpinan | `pimpinan@scap.test` |
 | Prodi | `prodi@scap.test` |
+| Pembina | `pembina@scap.test` |
+| Penyelenggara kompetisi | `organizer@scap.test` |
 | Mahasiswa | `mahasiswa01_scap72@scap.test` (dan 19 akun Faker lainnya) |
 
 Akun ini hanya untuk development lokal. Ganti atau hapus sebelum deployment.
+
+Dashboard institusi tersedia melalui `GET /api/dashboard/admin` untuk admin,
+verifier, pimpinan, dan prodi. `GET /api/dashboard/readonly` tersedia khusus
+untuk role verifier, pimpinan, dan prodi. Endpoint readonly hanya
+mengembalikan statistik agregat:
+jumlah mahasiswa, kompetisi aktif, serta prestasi terverifikasi beserta level
+Nasional dan Internasional.
+
+Reset password tersedia melalui `POST /api/auth/forgot-password` dan
+`POST /api/auth/reset-password`. Token disimpan dalam bentuk hash dan berlaku
+30 menit. Atur `MAIL_HOST`, `MAIL_PORT`, `MAIL_USER`, `MAIL_PASS`, dan
+`MAIL_FROM` untuk pengiriman email. Untuk pengujian lokal tanpa SMTP, kosongkan
+`MAIL_HOST`; tautan reset akan ditampilkan oleh UI demo. Lingkungan produksi
+memerlukan konfigurasi email.
+
+Analitik prestasi tersedia melalui `GET /api/analytics` untuk admin PKA,
+super admin, verifier, pimpinan, dan prodi. Riwayat aktivitas admin tersedia
+melalui `GET /api/admin/audit-logs` dengan filter pengguna, tindakan, jenis
+data, rentang tanggal, serta pagination.
 
 ## Manajemen Kompetisi
 
@@ -111,12 +132,19 @@ Admin `admin_pka` dan `super_admin` dapat mengelola kategori di
 `/api/competition-categories` serta kompetisi di `/api/competitions`.
 Dashboard admin memakai `GET /api/competitions/stats` untuk total kompetisi
 dan ringkasan status.
-Endpoint publik discovery tersedia di `/api/public/competitions` dan hanya
-menampilkan kompetisi selain draft. Semua route admin memerlukan
+Endpoint publik discovery tersedia di `/api/public/competitions`; daftar
+Explore menampilkan kompetisi berstatus `published` atau `registration_open`
+dengan deadline pendaftaran yang akan datang. Pada permintaan daftar admin
+atau publik, kompetisi berstatus `registration_open` dengan deadline terlewat
+otomatis ditutup secara massal menjadi `registration_closed`. Semua route
+admin memerlukan
 `Authorization: Bearer <accessToken>`. Poster JPG/PNG/WEBP (maks. 2 MB) dan
 panduan PDF (maks. 10 MB) disimpan di `backend/uploads/competitions/` dan
 diakses melalui `/uploads/competitions/<nama-file>`. Audit perubahan
 kompetisi dan kategori dicatat di `audit_logs`; tidak ada migration baru.
+`GET /api/public/stats` menyertakan `active_competitions`, yaitu jumlah
+kompetisi `published` atau `registration_open` dengan deadline pendaftaran
+yang masih akan datang.
 
 Jalankan `npm test` dari `backend` untuk menjalankan test auth dan kompetisi.
 Test endpoint menggunakan model in-memory; jalankan migration dan seeder untuk
@@ -186,8 +214,9 @@ peringatan, bukan dianggap kegagalan koneksi.
 3. Pada **Structure**, cek tipe `ENUM` dan daftar nilainya untuk role,
    competition level/status/mode, team status, submission status, result type,
    achievement level/status, verification action, mentor note type, dan
-   calendar event type. Contoh nilai penting: `users.role` (`super_admin`,
-   `admin_pka`, `mahasiswa`, `verifier`, `pimpinan`, `prodi`);
+   calendar event type. Contoh nilai penting:    `users.role` (`super_admin`,
+   `admin_pka`, `mahasiswa`, `verifier`, `pimpinan`, `prodi`, `pembina`,
+   `competition_organizer`);
    `results.result_type` (`participation`, `finalist`, `winner`);
    `achievements.status` (`draft`, `submitted`, `under_verification`,
    `revision_required`, `verified`, `rejected`); dan

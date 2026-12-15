@@ -13,15 +13,7 @@ import { getMediaUrl } from "../../utils/mediaUrl";
 import { formatDate } from "../../utils/formatDate";
 import { APP_NAME } from "../../utils/constants";
 import { getAchievementMedal } from "../../utils/achievement";
-
-const galleryImages = [
-  { src: "https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=900&q=85", alt: "Mahasiswa berkegiatan bersama di kampus" },
-  { src: "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=900&q=85", alt: "Peserta berkolaborasi dalam kegiatan" },
-  { src: "https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&w=900&q=85", alt: "Suasana acara dan kompetisi" },
-  { src: "https://images.unsplash.com/photo-1517486808906-6ca8b3f04846?auto=format&fit=crop&w=900&q=85", alt: "Mahasiswa merayakan pencapaian" },
-  { src: "https://images.unsplash.com/photo-1523580494863-6f3031224c94?auto=format&fit=crop&w=900&q=85", alt: "Kegiatan mahasiswa di ruang acara" },
-  { src: "https://images.unsplash.com/photo-1524178232363-1fb2b075b655?auto=format&fit=crop&w=900&q=85", alt: "Kegiatan belajar dan kompetisi" }
-];
+import { usePublicGallery } from "../../hooks/useGallery";
 
 function StatCard({ icon: Icon, label, value, loading }) {
   return (
@@ -110,6 +102,7 @@ export default function LandingPage() {
     page: 1,
   });
   const achievementsQuery = useRecentAchievements(3);
+  const galleryQuery = usePublicGallery();
 
   return (
     <div className="bg-[#1A233A]">
@@ -154,7 +147,7 @@ export default function LandingPage() {
       <section className="bg-[#1A233A] pb-16">
         <div
           aria-label={`Statistik ${APP_NAME}`}
-          className="relative z-10 mx-auto -mt-16 grid max-w-7xl grid-cols-1 gap-5 px-4 sm:px-6 md:grid-cols-3 lg:px-8"
+          className="relative z-10 mx-auto -mt-16 grid max-w-7xl grid-cols-1 gap-5 px-4 sm:px-6 md:grid-cols-2 lg:grid-cols-4 lg:px-8"
         >
           {statsQuery.isError ? (
             <div className="md:col-span-3">
@@ -166,6 +159,12 @@ export default function LandingPage() {
                 icon={Trophy}
                 label="Total Kompetisi"
                 value={statsQuery.data?.total_competitions}
+                loading={statsQuery.isPending}
+              />
+              <StatCard
+                icon={Trophy}
+                label="Kompetisi Aktif"
+                value={statsQuery.data?.active_competitions}
                 loading={statsQuery.isPending}
               />
               <StatCard
@@ -190,7 +189,7 @@ export default function LandingPage() {
               Kompetisi pilihan
             </p>
             <h2 className="mt-2 text-2xl font-extrabold text-white sm:text-3xl">
-              Competition Highlights and Student Achievements
+              Sorotan Kompetisi dan Prestasi Mahasiswa
             </h2>
             <p className="mx-auto mt-3 max-w-2xl text-sm leading-6 text-slate-300">
               Jelajahi kesempatan terbaru dan temukan kompetisi yang membuka
@@ -239,7 +238,7 @@ export default function LandingPage() {
               Prestasi mahasiswa
             </p>
             <h2 className="mt-2 text-2xl font-extrabold text-slate-900 sm:text-3xl">
-              Building a Culture of Achievement
+              Membangun Budaya Berprestasi
             </h2>
             <p className="mx-auto mt-3 max-w-2xl text-sm leading-6 text-slate-600">
               Apresiasi untuk kerja keras dan pencapaian mahasiswa yang telah
@@ -281,28 +280,38 @@ export default function LandingPage() {
       <section id="gallery" className="bg-white py-14 lg:py-16">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <header className="mb-8 text-center">
-            <p className="text-sm font-semibold uppercase tracking-[0.16em] text-orange-600">GALLERY</p>
+            <p className="text-sm font-semibold uppercase tracking-[0.16em] text-orange-600">GALERI</p>
             <h2 className="mt-2 text-2xl font-extrabold text-slate-900 sm:text-3xl">
               Momen Keseruan dan Perjuangan Mahasiswa
             </h2>
           </header>
-          <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-            {galleryImages.map(({ src, alt }) => (
-              <img
-                key={src}
-                src={src}
-                alt={alt}
-                loading="lazy"
-                className="aspect-square w-full rounded-lg object-cover"
-              />
-            ))}
-          </div>
+          {galleryQuery.isError ? (
+            <SectionError message="Galeri kegiatan gagal dimuat. Silakan coba beberapa saat lagi." />
+          ) : galleryQuery.isPending ? (
+            <Spinner label="Memuat galeri kegiatan..." />
+          ) : galleryQuery.data.length > 0 ? (
+            <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+              {galleryQuery.data.slice(0, 4).map((item) => (
+                <figure key={item.id} className="overflow-hidden rounded-lg">
+                  <img
+                    src={getMediaUrl(item.image_url)}
+                    alt={item.title}
+                    loading="lazy"
+                    className="aspect-square w-full object-cover"
+                  />
+                  <figcaption className="mt-2 text-sm font-medium text-slate-800">{item.title}</figcaption>
+                </figure>
+              ))}
+            </div>
+          ) : (
+            <Card className="text-center text-slate-600">Belum ada foto dokumentasi kegiatan.</Card>
+          )}
           <div className="mt-8 text-center">
             <Link
               to="/gallery"
               className="inline-flex items-center gap-2 rounded-full border border-orange-500 px-5 py-2.5 text-sm font-semibold text-orange-700 transition hover:bg-orange-500 hover:text-white"
             >
-              Lihat Semua Gallery <ArrowRight size={16} aria-hidden="true" />
+              Lihat Semua Galeri <ArrowRight size={16} aria-hidden="true" />
             </Link>
           </div>
         </div>

@@ -9,17 +9,6 @@ import { getAchievementMedal } from '../../utils/achievement';
 import { formatDate } from '../../utils/formatDate';
 import { getMediaUrl } from '../../utils/mediaUrl';
 
-const mockImages = [
-  {
-    src: 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=1200&q=85',
-    alt: 'Foto kegiatan lomba mahasiswa'
-  },
-  {
-    src: 'https://images.unsplash.com/photo-1517486808906-6ca8b3f04846?auto=format&fit=crop&w=1200&q=85',
-    alt: 'Mahasiswa merayakan pencapaian'
-  }
-];
-
 function CertificatePreview({ url, evidenceUrl, mimeType, evidenceMimeType, images, awardTitle }) {
   const [imageFailed, setImageFailed] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -41,11 +30,7 @@ function CertificatePreview({ url, evidenceUrl, mimeType, evidenceMimeType, imag
   const imageDocuments = documents.filter((image) => (
     image.mimeType?.startsWith('image/') || /\.(?:jpe?g|png|webp)(?:$|[?#])/i.test(image.url)
   ));
-  const slides = imageDocuments.length
-    ? imageDocuments
-    : !hasImageArray && (url || evidenceUrl)
-      ? mockImages
-      : [];
+  const slides = imageDocuments;
   const currentImage = slides[currentIndex];
   const originalUrl = url || evidenceUrl;
 
@@ -116,8 +101,8 @@ function CertificatePreview({ url, evidenceUrl, mimeType, evidenceMimeType, imag
       ) : (
         <div className="flex aspect-video flex-col items-center justify-center rounded-lg bg-slate-200 px-6 text-center text-slate-500">
           <Award size={48} className="text-orange-400" aria-hidden="true" />
-          <p className="mt-3 font-semibold">Sertifikat Tidak Tersedia</p>
-          <p className="mt-1 text-sm">Dokumen sertifikat belum dapat ditampilkan.</p>
+          <p className="mt-3 font-semibold">{url || evidenceUrl ? 'Dokumen prestasi tersedia' : 'Belum ada dokumen publik'}</p>
+          <p className="mt-1 text-sm">{url || evidenceUrl ? 'Gunakan tautan di bawah untuk membuka dokumen.' : 'Prestasi ini tidak memiliki dokumen yang dapat ditampilkan.'}</p>
         </div>
       )}
       {originalUrl ? (
@@ -130,9 +115,9 @@ function CertificatePreview({ url, evidenceUrl, mimeType, evidenceMimeType, imag
           Buka sertifikat asli
         </a>
       ) : (
-        <button type="button" disabled className="block w-full rounded-lg border-t border-slate-200 bg-white px-4 py-3 text-center text-sm font-semibold text-slate-400">
-          Sertifikat asli belum tersedia
-        </button>
+        <p className="block w-full rounded-lg border-t border-slate-200 bg-white px-4 py-3 text-center text-sm text-slate-500">
+          Prestasi ini tidak memiliki tautan sertifikat publik.
+        </p>
       )}
     </div>
   );
@@ -153,8 +138,8 @@ export default function AchievementDetailPage() {
       <CompetitionPageHero
         title={title}
         breadcrumb={[
-          { label: 'Home', to: '/' },
-          { label: 'Student Achievements', to: '/achievements' },
+          { label: 'Beranda', to: '/' },
+          { label: 'Prestasi Mahasiswa', to: '/achievements' },
           { label: 'Detail Prestasi' }
         ]}
       />

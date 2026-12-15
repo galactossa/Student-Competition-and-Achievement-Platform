@@ -1,6 +1,7 @@
 process.env.JWT_SECRET = 'test-access-secret-with-enough-length';
 process.env.JWT_REFRESH_SECRET = 'test-refresh-secret-with-enough-length';
 process.env.NODE_ENV = 'test';
+process.env.MAIL_HOST = '';
 
 const bcrypt = require('bcryptjs');
 const request = require('supertest');
@@ -32,7 +33,15 @@ async function addUser({
     password: await bcrypt.hash(password, 10),
     role,
     isActive,
-    student
+    student,
+    nidn: null,
+    nip: null,
+    program_studi: null,
+    jabatan: null,
+    update: jest.fn(async function update(values) {
+      Object.assign(this, values);
+      return this;
+    })
   };
   users.push(user);
   return user;
@@ -45,17 +54,33 @@ beforeEach(() => {
   nextStudentId = 1;
   activeRefreshTokens.clear();
 
-  models.sequelize.transaction = jest.fn(async () => ({
-    commit: jest.fn(async () => {}),
-    rollback: jest.fn(async () => {})
-  }));
+  models.sequelize.transaction = jest.fn(async (callback) => {
+    const transaction = {
+      LOCK: { UPDATE: 'UPDATE' },
+      commit: jest.fn(async () => {}),
+      rollback: jest.fn(async () => {})
+    };
+    return callback ? callback(transaction) : transaction;
+  });
   models.User.findOne = jest.fn(async ({ where }) => findUser(where) || null);
   models.User.findByPk = jest.fn(async (id) => findUser({ id: Number(id) }) || null);
   models.User.create = jest.fn(async (attributes) => {
-    const user = { id: nextUserId++, isActive: true, student: null, ...attributes };
+    const user = {
+      id: nextUserId++,
+      isActive: true,
+      student: null,
+      update: jest.fn(async function update(values) {
+        Object.assign(this, values);
+        return this;
+      }),
+      ...attributes
+    };
     users.push(user);
     return user;
   });
+  models.PasswordReset.upsert = jest.fn(async (values) => [values, true]);
+  models.PasswordReset.findOne = jest.fn(async () => null);
+  models.AuditLog.create = jest.fn(async (values) => ({ id: 1, ...values }));
   models.Student.create = jest.fn(async (attributes) => {
     const student = { id: nextStudentId++, ...attributes };
     students.push(student);
@@ -171,6 +196,56 @@ describe('SCAP authentication API', () => {
     expect(response.status).toBe(200);
     expect(response.body.data.user).toMatchObject({ id: user.id, email: user.email });
     expect(response.body.data.student.nim).toBe('12345678');
+  });
+
+  test('updates non-student profile fields for the authenticated user', async () => {
+    const user = await addUser({ role: 'pimpinan' });
+    const login = await request(app).post('/api/auth/login').send({
+      email: user.email,
+      password: 'Password123!'
+    });
+    const response = await request(app)
+      .patch('/api/auth/me')
+      .set('Authorization', `Bearer ${login.body.data.accessToken}`)
+      .send({ name: 'Pimpinan Kampus', jabatan: 'Wakil Rektor' });
+
+    expect(response.status).toBe(200);
+    expect(response.body.data).toMatchObject({ name: 'Pimpinan Kampus', jabatan: 'Wakil Rektor' });
+  });
+
+  test('creates a demo reset token and consumes it once to change the password', async () => {
+    const user = await addUser();
+    const login = await request(app).post('/api/auth/login').send({
+      email: user.email,
+      password: 'Password123!'
+    });
+    const requestReset = await request(app)
+      .post('/api/auth/forgot-password')
+      .send({ email: user.email });
+
+    expect(requestReset.status).toBe(200);
+    expect(requestReset.body.data.resetToken).toMatch(/^[a-f0-9]{64}$/);
+    expect(models.PasswordReset.upsert).toHaveBeenCalledWith(expect.objectContaining({
+      user_id: user.id,
+      token_hash: expect.not.stringMatching(requestReset.body.data.resetToken)
+    }));
+
+    const reset = {
+      user_id: user.id,
+      update: jest.fn(async function update(values) { Object.assign(this, values); })
+    };
+    models.PasswordReset.findOne.mockResolvedValue(reset);
+    const changed = await request(app)
+      .post('/api/auth/reset-password')
+      .send({ token: requestReset.body.data.resetToken, password: 'NewPassword456!' });
+
+    expect(changed.status).toBe(200);
+    expect(await bcrypt.compare('NewPassword456!', user.password)).toBe(true);
+    expect(reset.update).toHaveBeenCalledWith(expect.objectContaining({ used_at: expect.any(Date) }), { transaction: expect.any(Object) });
+    const previousSession = await request(app).post('/api/auth/refresh').send({
+      refreshToken: login.body.data.refreshToken
+    });
+    expect(previousSession.status).toBe(401);
   });
 
   test('refreshes a valid refresh token', async () => {

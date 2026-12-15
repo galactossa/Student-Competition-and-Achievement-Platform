@@ -32,4 +32,16 @@ describe('PublicFilter', () => {
 
     expect(onApply).toHaveBeenCalledWith({ ...filters, participation_type: 'tim' });
   });
+
+  it('shows localized participation modes while retaining API values', () => {
+    const onApply = vi.fn();
+    render(<PublicFilter filters={filters} onApply={onApply} onReset={vi.fn()} />);
+
+    fireEvent.click(screen.getByText('Daring'));
+    fireEvent.click(screen.getByRole('button', { name: 'Terapkan Filter' }));
+
+    expect(onApply).toHaveBeenCalledWith({ ...filters, mode: 'online' });
+    expect(screen.getByText('Luring')).toBeInTheDocument();
+    expect(screen.getByText('Hibrida')).toBeInTheDocument();
+  });
 });

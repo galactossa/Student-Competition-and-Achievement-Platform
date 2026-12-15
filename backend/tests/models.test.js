@@ -1,13 +1,14 @@
 const models = require('../src/models');
 
 describe('MVP Sequelize models', () => {
-  test('exports all 22 MVP models', () => {
+  test('exports all 24 MVP models', () => {
     const modelNames = Object.keys(models).filter((name) => name !== 'sequelize');
 
-    expect(modelNames).toHaveLength(22);
+    expect(modelNames).toHaveLength(24);
     expect(modelNames).toEqual(
       expect.arrayContaining([
         'User',
+        'PasswordReset',
         'Student',
         'Competition',
         'CompetitionCategory',
@@ -28,7 +29,8 @@ describe('MVP Sequelize models', () => {
         'Document',
         'Notification',
         'AuditLog',
-        'UserCalendarEvent'
+        'UserCalendarEvent',
+        'Gallery'
       ])
     );
   });
@@ -40,7 +42,9 @@ describe('MVP Sequelize models', () => {
       'mahasiswa',
       'verifier',
       'pimpinan',
-      'prodi'
+      'prodi',
+      'pembina',
+      'competition_organizer'
     ]);
     expect(models.User.rawAttributes.isActive.allowNull).toBe(false);
     expect(models.Team.associations.members.associationType).toBe('BelongsToMany');
@@ -93,6 +97,11 @@ describe('MVP Sequelize models', () => {
 
   test('registration and team models expose requested fields and associations', () => {
     expect(models.Team.rawAttributes.team_code.type.options.length).toBe(50);
+    expect(models.Team.rawAttributes.description.allowNull).toBe(true);
+    expect(models.Team.rawAttributes.logo_url.allowNull).toBe(true);
+    expect(models.Team.options.indexes).toEqual(expect.arrayContaining([
+      expect.objectContaining({ unique: true, fields: ['competition_id', 'name'] })
+    ]));
     expect(models.Team.rawAttributes.status.values).toEqual([
       'draft',
       'pending_approval',
@@ -147,7 +156,9 @@ describe('MVP Sequelize models', () => {
     expect(models.SubmissionVersion.associations.uploader.foreignKey).toBe('uploaded_by');
     expect(models.MentorAssignment.associations.mentor.foreignKey).toBe('mentor_id');
     expect(models.MentorAssignment.associations.assigner.foreignKey).toBe('assigned_by');
-    expect(models.MentorNote.associations.MentorAssignment).toBeDefined();
+    expect(models.MentorNote.rawAttributes.author_id.allowNull).toBe(true);
+    expect(models.MentorNote.associations.assignment).toBeDefined();
+    expect(models.MentorNote.associations.author.foreignKey).toBe('author_id');
   });
 
   test('result and achievement models expose the core achievement schema', () => {
@@ -233,10 +244,22 @@ describe('MVP Sequelize models', () => {
       ])
     );
     expect(models.Document.associations.uploader.foreignKey).toBe('uploaded_by');
+    expect(models.Team.associations.documents.associationType).toBe('HasMany');
+    expect(models.Document.associations.team.associationType).toBe('BelongsTo');
     expect(models.Notification.associations.user.foreignKey).toBe('user_id');
     expect(models.AuditLog.associations.user.foreignKey).toBe('user_id');
     expect(models.UserCalendarEvent.associations.user.foreignKey).toBe('user_id');
     expect(models.UserCalendarEvent.associations.competition.foreignKey).toBe('competition_id');
+  });
+
+  test('gallery model exposes uploader and optional competition relationships', () => {
+    expect(models.Gallery.rawAttributes.title.type.options.length).toBe(200);
+    expect(models.Gallery.rawAttributes.description.allowNull).toBe(true);
+    expect(models.Gallery.rawAttributes.image_url.allowNull).toBe(false);
+    expect(models.Gallery.rawAttributes.competition_id.allowNull).toBe(true);
+    expect(models.Gallery.rawAttributes.uploaded_by.allowNull).toBe(false);
+    expect(models.Gallery.associations.uploader.foreignKey).toBe('uploaded_by');
+    expect(models.Gallery.associations.competition.foreignKey).toBe('competition_id');
   });
 
   test('every model foreign key declares references and update/delete actions', () => {
@@ -246,7 +269,7 @@ describe('MVP Sequelize models', () => {
         Object.values(model.rawAttributes).filter((attribute) => attribute.references)
       );
 
-    expect(foreignKeys).toHaveLength(39);
+    expect(foreignKeys).toHaveLength(43);
     foreignKeys.forEach((attribute) => {
       expect(attribute.references.key).toBe('id');
       expect(attribute.onUpdate).toBe('CASCADE');

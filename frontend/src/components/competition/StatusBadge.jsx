@@ -1,13 +1,4 @@
-const statusNames = {
-  draft: 'Draft',
-  published: 'Published',
-  registration_open: 'Pendaftaran Dibuka',
-  registration_closed: 'Pendaftaran Ditutup',
-  submission: 'Pengumpulan',
-  competition: 'Berlangsung',
-  result_announced: 'Hasil Diumumkan',
-  completed: 'Selesai'
-};
+import { formatStatus } from '../../utils/formatStatus';
 
 const colors = {
   draft: 'bg-slate-100 text-slate-700',
@@ -21,5 +12,5 @@ const colors = {
 };
 
 export default function StatusBadge({ status }) {
-  return <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${colors[status] || colors.draft}`}>{statusNames[status] || status || '—'}</span>;
+  return <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${colors[status] || colors.draft}`}>{formatStatus(status)}</span>;
 }

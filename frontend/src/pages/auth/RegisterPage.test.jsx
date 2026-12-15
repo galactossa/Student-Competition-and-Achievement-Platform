@@ -33,6 +33,8 @@ describe('RegisterPage redirect', () => {
     const register = vi.fn().mockResolvedValue({ role: 'mahasiswa' });
     renderRegister(register);
     expect(screen.getByRole('option', { name: 'Teknik Elektro' })).toBeInTheDocument();
+    expect(screen.getByText(/NIM dan Program Studi harus diisi bersamaan/i)).toBeInTheDocument();
+    expect(screen.getByText(/Minimal 8 karakter, mengandung huruf dan angka/i)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Nama Lengkap'), { target: { value: 'Mahasiswa SCAP' } });
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'student@scap.test' } });
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'Password123!' } });

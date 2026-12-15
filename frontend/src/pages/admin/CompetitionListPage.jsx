@@ -15,6 +15,7 @@ const defaultFilters = { q: '', category_id: '', level: '', mode: '', status: ''
 
 export default function CompetitionListPage() {
   const { user } = useAuth();
+  const basePath = user?.role === 'competition_organizer' ? '/organizer/competitions' : '/admin/competitions';
   const [filters, setFilters] = useState(defaultFilters);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -57,7 +58,7 @@ export default function CompetitionListPage() {
           <h1 className="mt-1 text-2xl font-bold text-slate-900">Manajemen Kompetisi</h1>
           <p className="mt-2 text-sm text-slate-600">Kelola kompetisi dan informasi pendaftarannya.</p>
         </div>
-        {!isReadOnly && <Link to="/admin/competitions/create"><Button>+ Tambah Kompetisi</Button></Link>}
+        {!isReadOnly && <Link to={`${basePath}/create`}><Button>+ Tambah Kompetisi</Button></Link>}
       </header>
       <CompetitionFilter
         filters={filters}
@@ -71,7 +72,7 @@ export default function CompetitionListPage() {
         : query.isError
           ? <div role="alert" className="rounded-xl bg-rose-50 p-5 text-sm text-rose-700">Kompetisi tidak dapat dimuat. Muat ulang halaman untuk mencoba kembali.</div>
           : <div className="space-y-4">
-            <CompetitionTable competitions={query.data.data} onDelete={setDeleteTarget} deleting={deletion.isPending} readOnly={isReadOnly} />
+            <CompetitionTable competitions={query.data.data} onDelete={setDeleteTarget} deleting={deletion.isPending} readOnly={isReadOnly} basePath={basePath} />
             <Pagination
               page={query.data.meta.page}
               totalPages={query.data.meta.totalPages}

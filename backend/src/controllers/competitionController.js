@@ -1,4 +1,5 @@
 const competitionService = require('../services/competitionService');
+const calendarService = require('../services/calendarService');
 const { removeUploadedFiles } = require('../middlewares/upload');
 const { success } = require('../utils/response');
 
@@ -31,7 +32,7 @@ async function create(req, res, next) {
 
 async function listAdmin(req, res, next) {
   try {
-    const result = await competitionService.listAdmin(req.validatedQuery || req.query);
+    const result = await competitionService.listAdmin(req.validatedQuery || req.query, req.user);
     return res.status(200).json({
       success: true,
       message: 'Daftar kompetisi berhasil diambil.',
@@ -79,7 +80,7 @@ async function stats(_req, res, next) {
 
 async function getById(req, res, next) {
   try {
-    return success(res, await competitionService.getById(req.params.id), 'Detail kompetisi berhasil diambil.');
+    return success(res, await competitionService.getById(req.params.id, req.user), 'Detail kompetisi berhasil diambil.');
   } catch (error) {
     return next(error);
   }
@@ -93,9 +94,21 @@ async function getBySlug(req, res, next) {
   }
 }
 
+async function publicCalendar(_req, res, next) {
+  try {
+    return success(
+      res,
+      await calendarService.findPublicCompetitions(),
+      'Kalender kompetisi publik berhasil diambil.'
+    );
+  } catch (error) {
+    return next(error);
+  }
+}
+
 async function update(req, res, next) {
   try {
-    const competition = await competitionService.update(req, req.params.id, req.body, filesFromRequest(req));
+    const competition = await competitionService.update(req, req.params.id, req.body, filesFromRequest(req), req.user);
     return success(res, competition, 'Kompetisi berhasil diperbarui.');
   } catch (error) {
     return handleError(req, error, next);
@@ -106,7 +119,7 @@ async function changeStatus(req, res, next) {
   try {
     return success(
       res,
-      await competitionService.changeStatus(req, req.params.id, req.body.status),
+      await competitionService.changeStatus(req, req.params.id, req.body.status, req.user),
       'Status kompetisi berhasil diperbarui.'
     );
   } catch (error) {
@@ -116,7 +129,7 @@ async function changeStatus(req, res, next) {
 
 async function remove(req, res, next) {
   try {
-    await competitionService.delete(req, req.params.id);
+    await competitionService.delete(req, req.params.id, req.user);
     return success(res, null, 'Kompetisi berhasil dihapus.');
   } catch (error) {
     return next(error);
@@ -131,6 +144,7 @@ module.exports = {
   listAdmin,
   listPublic,
   listPublicCategories,
+  publicCalendar,
   remove,
   stats,
   update

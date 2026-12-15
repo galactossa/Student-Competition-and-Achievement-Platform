@@ -15,6 +15,7 @@ const AppError = require('../utils/appError');
 
 const router = express.Router();
 const adminOnly = [auth, role('admin_pka', 'super_admin')];
+const competitionManagers = [auth, role('admin_pka', 'super_admin', 'competition_organizer')];
 
 function validateUpload(schema) {
   return (req, _res, next) => {
@@ -43,12 +44,12 @@ function validateId(req, _res, next) {
   return next();
 }
 
-router.post('/', ...adminOnly, uploadCompetitionFiles, validateUpload(createSchema), competitionController.create);
+router.post('/', ...competitionManagers, uploadCompetitionFiles, validateUpload(createSchema), competitionController.create);
 router.get('/stats', ...adminOnly, competitionController.stats);
-router.get('/', ...adminOnly, validate(listQuerySchema, 'query'), competitionController.listAdmin);
-router.get('/:id', ...adminOnly, validateId, competitionController.getById);
-router.put('/:id', ...adminOnly, validateId, uploadCompetitionFiles, validateUpload(updateSchema), competitionController.update);
-router.patch('/:id/status', ...adminOnly, validateId, validate(statusSchema), competitionController.changeStatus);
-router.delete('/:id', ...adminOnly, validateId, competitionController.remove);
+router.get('/', ...competitionManagers, validate(listQuerySchema, 'query'), competitionController.listAdmin);
+router.get('/:id', ...competitionManagers, validateId, competitionController.getById);
+router.put('/:id', ...competitionManagers, validateId, uploadCompetitionFiles, validateUpload(updateSchema), competitionController.update);
+router.patch('/:id/status', ...competitionManagers, validateId, validate(statusSchema), competitionController.changeStatus);
+router.delete('/:id', ...competitionManagers, validateId, competitionController.remove);
 
 module.exports = router;

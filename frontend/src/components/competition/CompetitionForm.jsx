@@ -14,6 +14,7 @@ import Spinner from '../ui/Spinner';
 import Textarea from '../ui/Textarea';
 import { toDateTimeLocal } from '../../utils/formatDate';
 import { getMediaUrl } from '../../utils/mediaUrl';
+import { formatStatus } from '../../utils/formatStatus';
 
 const schema = z.object({
   name: z.string().trim().min(3, 'Nama minimal 3 karakter.').max(200, 'Nama maksimal 200 karakter.'),
@@ -128,7 +129,7 @@ export default function CompetitionForm({ competition, onSubmit, submitting = fa
           </Select>
           <Select label="Mode *" {...register('mode')} error={errors.mode?.message}>
             <option value="">Pilih mode</option>
-            {['online', 'offline', 'hybrid'].map((mode) => <option key={mode} value={mode}>{mode === 'hybrid' ? 'Hybrid' : mode[0].toUpperCase() + mode.slice(1)}</option>)}
+            {['online', 'offline', 'hybrid'].map((mode) => <option key={mode} value={mode}>{formatStatus(mode)}</option>)}
           </Select>
         </div>
       </Card>

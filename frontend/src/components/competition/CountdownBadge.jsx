@@ -13,7 +13,7 @@ function daysUntil(value) {
 export default function CountdownBadge({ deadline }) {
   const days = daysUntil(deadline);
   if (days === null) {
-    return <span className="rounded-full bg-slate-100 px-2 py-1 text-xs font-medium text-slate-600">Deadline belum tersedia</span>;
+    return <span className="rounded-full bg-slate-100 px-2 py-1 text-xs font-medium text-slate-600">Tanggal batas belum ditentukan</span>;
   }
   if (days < 0) {
     return <span className="rounded-full bg-slate-100 px-2 py-1 text-xs font-medium text-slate-600">Pendaftaran ditutup</span>;

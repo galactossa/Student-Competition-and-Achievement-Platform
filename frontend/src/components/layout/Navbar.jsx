@@ -6,19 +6,34 @@ import useAuth from '../../hooks/useAuth';
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';
 import { APP_NAME } from '../../utils/constants';
+import NotificationBell from './NotificationBell';
 
 function dashboardPath(role) {
-  return role === 'mahasiswa' ? '/student/dashboard' : '/admin/dashboard';
+  if (role === 'mahasiswa') return '/student/dashboard';
+  if (role === 'pembina') return '/pembina/dashboard';
+  if (role === 'competition_organizer') return '/organizer/dashboard';
+  return '/admin/dashboard';
+}
+
+function profilePath(role) {
+  if (role === 'mahasiswa') return '/student/profile';
+  if (role === 'pembina') return '/pembina/profile';
+  if (role === 'competition_organizer') return '/organizer/profile';
+  if (role === 'verifier') return '/verifier/profile';
+  if (role === 'pimpinan') return '/pimpinan/profile';
+  if (role === 'prodi') return '/prodi/profile';
+  if (['admin_pka', 'super_admin'].includes(role)) return '/admin/profile';
+  return null;
 }
 
 function PublicNavbar({ user, loading, transparentOnTop }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const links = [
-    { label: 'Home', to: '/' },
-    { label: 'Explore Competitions', to: '/competitions' },
-    { label: 'Achievements', to: '/achievements' },
-    { label: 'Gallery', to: '/gallery' }
+    { label: 'Beranda', to: '/' },
+    { label: 'Jelajahi Kompetisi', to: '/competitions' },
+    { label: 'Prestasi', to: '/achievements' },
+    { label: 'Galeri', to: '/gallery' }
   ];
 
   useEffect(() => {
@@ -115,6 +130,7 @@ export default function Navbar({ onMenuClick, variant = 'dashboard', transparent
   const { user, logout, loading } = useAuth();
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const profile = profilePath(user?.role);
 
   async function handleLogout() {
     try {
@@ -141,6 +157,7 @@ export default function Navbar({ onMenuClick, variant = 'dashboard', transparent
           </span>
         </div>
         <div className="flex items-center gap-3">
+          <NotificationBell />
           <div className="relative">
             <button
               aria-expanded={profileMenuOpen}
@@ -157,7 +174,7 @@ export default function Navbar({ onMenuClick, variant = 'dashboard', transparent
             </button>
             {profileMenuOpen && (
               <div className="absolute right-0 top-full z-30 mt-2 w-52 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg">
-                <button disabled className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-slate-400 disabled:cursor-not-allowed"><UserRound size={16} /> Profil (segera hadir)</button>
+                {profile && <Link to={profile} onClick={() => setProfileMenuOpen(false)} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50"><UserRound size={16} /> Profil</Link>}
                 <button className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-rose-700 hover:bg-rose-50" onClick={() => { setProfileMenuOpen(false); setConfirmLogout(true); }}><LogOut size={16} /> Keluar</button>
               </div>
             )}

@@ -28,7 +28,9 @@ describe('Public landing page API', () => {
         student: {
           nim: '12345678',
           program_studi: 'Informatika',
-          photo_url: '/uploads/students/photo.png'
+          photo_url: '/uploads/students/photo.png',
+          is_public: true,
+          slug: 'mahasiswa-scap-public-1'
         }
       },
       competition: { name: 'Hackathon Nasional' },
@@ -43,7 +45,7 @@ describe('Public landing page API', () => {
       id: 8,
       student_name: 'Mahasiswa SCAP',
       program_studi: 'Informatika',
-      photo_url: '/uploads/students/photo.png',
+      photo_url: '/api/public/portfolio/mahasiswa-scap-public-1/photo',
       competition_name: 'Hackathon Nasional',
       level: 'Nasional',
       organizer: 'Penyelenggara',
@@ -73,8 +75,76 @@ describe('Public landing page API', () => {
     const userInclude = models.Achievement.findAll.mock.calls[0][0].include.find(({ as }) => as === 'user');
     expect(userInclude.include[0]).toMatchObject({
       as: 'student',
-      attributes: ['program_studi', 'photo_url']
+      attributes: ['nim', 'program_studi', 'photo_url', 'is_public', 'slug'],
+      where: { is_public: true },
+      required: true
     });
+  });
+
+  test('serves a public portfolio only when the student opted in', async () => {
+    jest.spyOn(models.Student, 'findOne').mockResolvedValue({
+      id: 11,
+      user_id: 24,
+      program_studi: 'Informatika',
+      photo_url: null,
+      bio: 'Bio publik',
+      slug: 'student-24',
+      user: { name: 'Mahasiswa Publik' }
+    });
+    jest.spyOn(models.Achievement, 'findAll').mockResolvedValue([
+      {
+        id: 1,
+        date: '2026-01-01',
+        level: 'Nasional',
+        organizer: 'Penyelenggara',
+        skkm_points: 100,
+        competition: { name: 'Lomba Nasional' },
+        result: { title: 'Juara 1', result_type: 'winner', position: 1 }
+      },
+      {
+        id: 2,
+        date: '2025-01-01',
+        level: 'Regional',
+        organizer: 'Penyelenggara',
+        skkm_points: 40,
+        competition: { name: 'Lomba Regional' },
+        result: { title: 'Juara 2', result_type: 'winner', position: 2 }
+      }
+    ]);
+
+    const response = await request(app).get('/api/public/portfolio/student-24');
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.profile).toEqual({
+      name: 'Mahasiswa Publik',
+      program_studi: 'Informatika',
+      bio: 'Bio publik',
+      slug: 'student-24',
+      photo_url: null
+    });
+    expect(response.body.data.medals).toEqual({ gold: 1, silver: 1, bronze: 0 });
+    expect(response.body.data.achievements).toHaveLength(2);
+    expect(models.Student.findOne).toHaveBeenCalledWith(expect.objectContaining({
+      where: { slug: 'student-24', is_public: true }
+    }));
+    expect(models.Achievement.findAll).toHaveBeenCalledWith(expect.objectContaining({
+      where: { user_id: 24, status: 'verified' }
+    }));
+    expect(JSON.stringify(response.body)).not.toContain('email');
+    expect(JSON.stringify(response.body)).not.toContain('nim');
+  });
+
+  test('does not expose portfolios for private or unknown students', async () => {
+    jest.spyOn(models.Student, 'findOne').mockResolvedValue(null);
+    models.Achievement.findAll = jest.fn();
+
+    const response = await request(app).get('/api/public/portfolio/private-student');
+
+    expect(response.status).toBe(404);
+    expect(models.Student.findOne).toHaveBeenCalledWith(expect.objectContaining({
+      where: { slug: 'private-student', is_public: true }
+    }));
+    expect(models.Achievement.findAll).not.toHaveBeenCalled();
   });
 
   test('returns verified achievement detail and validates its identifier', async () => {
@@ -154,6 +224,7 @@ describe('Public landing page API', () => {
 
     try {
       const certificate = await request(app).get('/api/public/achievements/8/documents/certificate');
+      const certificateIncludes = models.Achievement.findOne.mock.calls[0][0].include;
       const evidence = await request(app).get('/api/public/achievements/8/documents/evidence');
       const rawCertificate = await request(app).get(`/uploads/certificates/${certificateName}`);
       const rawEvidence = await request(app).get(`/uploads/achievements/${evidenceName}`);
@@ -164,6 +235,20 @@ describe('Public landing page API', () => {
       expect(certificate.status).toBe(200);
       expect(certificate.headers['content-type']).toMatch(/application\/pdf/);
       expect(certificate.headers['cache-control']).toBe('no-store');
+      expect(certificateIncludes).toEqual(expect.arrayContaining([
+        expect.objectContaining({
+          as: 'user',
+          required: true,
+          include: expect.arrayContaining([
+            expect.objectContaining({
+              as: 'student',
+              where: { is_public: true },
+              required: true
+            })
+          ])
+        }),
+        expect.objectContaining({ as: 'certificate' })
+      ]));
       expect(evidence.status).toBe(200);
       expect(evidence.headers['content-type']).toMatch(/image\/png/);
       expect(rawCertificate.status).toBe(404);
@@ -189,8 +274,68 @@ describe('Public landing page API', () => {
     }
   });
 
+  test('serves seed-referenced demo achievement and certificate PDFs', async () => {
+    models.Achievement.findOne = jest.fn(async () => ({
+      id: 1,
+      status: 'verified',
+      certificate_url: '/uploads/certificates/achievement-1.pdf',
+      evidence_url: '/uploads/achievements/evidence-1.pdf',
+      certificate: null
+    }));
+
+    const certificate = await request(app).get('/api/public/achievements/1/documents/certificate');
+    const evidence = await request(app).get('/api/public/achievements/1/documents/evidence');
+
+    expect(certificate.status).toBe(200);
+    expect(certificate.headers['content-type']).toMatch(/application\/pdf/);
+    expect(certificate.body.subarray(0, 8).toString()).toBe('%PDF-1.4');
+    expect(evidence.status).toBe(200);
+    expect(evidence.headers['content-type']).toMatch(/application\/pdf/);
+    expect(evidence.body.subarray(0, 8).toString()).toBe('%PDF-1.4');
+  });
+
+  test('serves newly uploaded achievement certificates from the protected achievements folder', async () => {
+    const uploadsDirectory = path.resolve(__dirname, '../uploads');
+    const evidenceDirectory = path.join(uploadsDirectory, 'achievements');
+    const fileName = `certificate-${process.pid}-${Date.now()}.pdf`;
+    const filePath = path.join(evidenceDirectory, fileName);
+    fs.mkdirSync(evidenceDirectory, { recursive: true });
+    fs.writeFileSync(filePath, '%PDF-1.7 verified certificate');
+    models.Achievement.findOne = jest.fn(async () => ({
+      id: 33,
+      status: 'verified',
+      certificate_url: `/uploads/achievements/${fileName}`,
+      evidence_url: null,
+      certificate: null
+    }));
+
+    try {
+      const verified = await request(app).get('/api/public/achievements/33/documents/certificate');
+      models.Achievement.findOne = jest.fn(async () => ({
+        id: 33,
+        status: 'revision_required',
+        certificate_url: `/uploads/achievements/${fileName}`,
+        evidence_url: null,
+        certificate: null
+      }));
+      const unverified = await request(app).get('/api/public/achievements/33/documents/certificate');
+
+      expect(verified.status).toBe(200);
+      expect(verified.headers['content-type']).toMatch(/application\/pdf/);
+      expect(unverified.status).toBe(404);
+      expect((await request(app).get(`/uploads/achievements/${fileName}`)).status).toBe(404);
+    } finally {
+      if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+    }
+  });
+
   test('validates achievement limit and returns public statistics', async () => {
     models.Competition.count = jest.fn(async ({ where }) => {
+      if (where.registration_deadline) {
+        expect(where.status[Op.in]).toEqual(['published', 'registration_open']);
+        expect(where.registration_deadline[Op.gt]).toBeInstanceOf(Date);
+        return 4;
+      }
       expect(where.status[Op.in]).toContain('published');
       return 12;
     });
@@ -210,6 +355,7 @@ describe('Public landing page API', () => {
     expect(models.Achievement.findAll).toHaveBeenCalledWith(expect.objectContaining({ limit: 4 }));
     expect(stats.body.data).toEqual({
       total_competitions: 12,
+      active_competitions: 4,
       total_achievements: 7,
       most_active_program_study: 'Informatika'
     });

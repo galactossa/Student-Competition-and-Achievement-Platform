@@ -37,9 +37,42 @@ const loginSchema = z.object({
     .min(1, 'Password wajib diisi.')
 });
 
+const forgotPasswordSchema = z.object({
+  email: z.string({ error: 'Email wajib diisi.' })
+    .trim()
+    .email('Format email tidak valid.')
+    .max(150, 'Email maksimal 150 karakter.')
+});
+
+const resetPasswordSchema = z.object({
+  token: z.string({ error: 'Token reset wajib diisi.' })
+    .regex(/^[a-f0-9]{64}$/i, 'Token reset tidak valid.'),
+  password: z.string({ error: 'Password wajib diisi.' })
+    .min(8, 'Password minimal 8 karakter.')
+    .regex(/[A-Za-z]/, 'Password harus mengandung huruf.')
+    .regex(/[0-9]/, 'Password harus mengandung angka.')
+});
+
+const updateProfileSchema = z.object({
+  name: z.string().trim().min(3, 'Nama minimal 3 karakter.').max(100).optional(),
+  nidn: z.string().trim().max(30).nullable().optional(),
+  nip: z.string().trim().max(30).nullable().optional(),
+  program_studi: z.string().trim().max(100).nullable().optional(),
+  jabatan: z.string().trim().max(100).nullable().optional()
+}).refine((data) => Object.keys(data).length > 0, {
+  message: 'Isi setidaknya satu data profil untuk diperbarui.'
+});
+
 const refreshSchema = z.object({
   refreshToken: z.string({ error: 'Refresh token wajib diisi.' })
     .min(1, 'Refresh token wajib diisi.')
 });
 
-module.exports = { loginSchema, refreshSchema, registerSchema };
+module.exports = {
+  forgotPasswordSchema,
+  loginSchema,
+  refreshSchema,
+  registerSchema,
+  resetPasswordSchema,
+  updateProfileSchema
+};

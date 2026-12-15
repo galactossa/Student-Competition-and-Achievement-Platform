@@ -3,7 +3,11 @@ import Button from '../ui/Button';
 import Card from '../ui/Card';
 
 const levels = ['Internal Kampus', 'Regional', 'Nasional', 'Internasional'];
-const modes = ['online', 'offline', 'hybrid'];
+const modes = [
+  ['online', 'Daring'],
+  ['offline', 'Luring'],
+  ['hybrid', 'Hibrida']
+];
 const radioClassName = 'appearance-none h-4 w-4 shrink-0 cursor-pointer rounded-full border border-gray-300 transition-colors checked:border-orange-500 checked:bg-orange-500 checked:shadow-[inset_0_0_0_3px_white] focus:outline-none';
 
 function RadioOption({ name, value, checked, onChange, children }) {
@@ -55,10 +59,10 @@ export default function PublicFilter({ filters, categories = [], onApply, onRese
           <input type="checkbox" checked={!selectedMode} onChange={() => updateDraftFilter('mode', '')} className={radioClassName} />
           Semua mode
         </label>
-        {modes.map((mode) => (
+        {modes.map(([mode, label]) => (
           <label key={mode} className="mb-2 flex cursor-pointer items-center gap-3 text-sm capitalize text-slate-700">
             <input type="checkbox" checked={selectedMode === mode} onChange={() => updateDraftFilter('mode', selectedMode === mode ? '' : mode)} className={radioClassName} />
-            {mode}
+            {label}
           </label>
         ))}
       </fieldset>
@@ -78,7 +82,7 @@ export default function PublicFilter({ filters, categories = [], onApply, onRese
       </fieldset>
 
       <fieldset className="space-y-2">
-        <legend className="mb-2 text-sm font-bold text-slate-800">Deadline pendaftaran</legend>
+        <legend className="mb-2 text-sm font-bold text-slate-800">Sisa waktu pendaftaran</legend>
         <RadioOption name={`${id}-deadline`} value="" checked={!draftFilters.deadline} onChange={() => updateDraftFilter('deadline', '')}>Semua</RadioOption>
         <RadioOption name={`${id}-deadline`} value="7" checked={draftFilters.deadline === '7'} onChange={() => updateDraftFilter('deadline', '7')}>Kurang dari 7 hari</RadioOption>
         <RadioOption name={`${id}-deadline`} value="30" checked={draftFilters.deadline === '30'} onChange={() => updateDraftFilter('deadline', '30')}>Kurang dari 30 hari</RadioOption>

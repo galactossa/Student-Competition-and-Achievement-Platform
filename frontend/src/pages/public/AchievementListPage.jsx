@@ -30,9 +30,9 @@ function AchievementCard({ achievement }) {
             onError={() => setImageFailed(true)}
             className="h-full w-full object-contain"
           />
-          : <div className="flex flex-col items-center gap-2 text-slate-400" role="img" aria-label="Sertifikat belum tersedia">
+          : <div className="flex flex-col items-center gap-2 text-slate-400" role="img" aria-label="Tanpa dokumen sertifikat publik">
             <Award size={40} aria-hidden="true" />
-            <span className="text-xs font-medium">Sertifikat Tidak Tersedia</span>
+            <span className="text-xs font-medium">Tanpa dokumen sertifikat publik</span>
           </div>}
         <span className={`absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold shadow-sm ${medal.style}`}>
           <Medal size={14} aria-hidden="true" />
@@ -51,13 +51,13 @@ function AchievementCard({ achievement }) {
           )}
           <div className="min-w-0">
             <h2 className="truncate font-bold text-slate-900">{achievement.student_name || 'Mahasiswa'}</h2>
-            <p className="truncate text-sm text-slate-500">{achievement.program_studi || 'Program studi tidak tersedia'}</p>
+            <p className="truncate text-sm text-slate-500">{achievement.program_studi || 'Program studi belum diisi'}</p>
           </div>
         </div>
         <p className="mt-4 line-clamp-2 text-sm font-semibold text-slate-800">
           {achievement.competition_name || 'Kompetisi'}
         </p>
-        <p className="mt-1 text-sm text-slate-500">{achievement.level || 'Tingkat tidak tersedia'}</p>
+        <p className="mt-1 text-sm text-slate-500">{achievement.level || 'Tingkat belum diisi'}</p>
         <p className="mt-3 text-xs text-slate-400">{formatDate(achievement.date)}</p>
         <Link
           to={`/achievements/${achievement.id}`}
@@ -77,7 +77,7 @@ export default function AchievementListPage() {
   return (
     <div className="min-h-screen bg-[#1A233A] pb-16">
       <CompetitionPageHero
-        title="Student Achievements"
+        title="Prestasi Mahasiswa"
         description="Rayakan pencapaian mahasiswa yang telah diverifikasi."
       />
       <section aria-label="Daftar prestasi mahasiswa" className="mx-auto max-w-7xl px-4 pt-10 sm:px-6 lg:px-8">

@@ -6,7 +6,7 @@ import Button from '../ui/Button';
 import Card from '../ui/Card';
 import StatusBadge from './StatusBadge';
 
-export default function CompetitionTable({ competitions, onDelete, deleting = false, readOnly = false }) {
+export default function CompetitionTable({ competitions, onDelete, deleting = false, readOnly = false, basePath = '/admin/competitions' }) {
   if (!competitions.length) {
     return (
       <Card className="py-12 text-center">
@@ -32,7 +32,7 @@ export default function CompetitionTable({ competitions, onDelete, deleting = fa
                 <td className="px-4 py-3">{item.level}</td>
                 <td className="px-4 py-3"><StatusBadge status={item.status} /></td>
                 <td className="whitespace-nowrap px-4 py-3">{formatDate(item.registration_deadline, { dateStyle: 'medium', timeStyle: 'short' })}</td>
-                <td className="px-4 py-3"><Actions item={item} onDelete={onDelete} deleting={deleting} readOnly={readOnly} /></td>
+                <td className="px-4 py-3"><Actions item={item} onDelete={onDelete} deleting={deleting} readOnly={readOnly} basePath={basePath} /></td>
               </tr>
             ))}
           </tbody>
@@ -47,7 +47,7 @@ export default function CompetitionTable({ competitions, onDelete, deleting = fa
               <p className="text-xs text-slate-500">{item.category?.name || '—'} · {item.level}</p>
               <div className="mt-2"><StatusBadge status={item.status} /></div>
               <p className="mt-2 text-xs text-slate-500">Pendaftaran: {formatDate(item.registration_deadline)}</p>
-              <div className="mt-3"><Actions item={item} onDelete={onDelete} deleting={deleting} readOnly={readOnly} /></div>
+              <div className="mt-3"><Actions item={item} onDelete={onDelete} deleting={deleting} readOnly={readOnly} basePath={basePath} /></div>
             </div>
           </Card>
         ))}
@@ -56,12 +56,12 @@ export default function CompetitionTable({ competitions, onDelete, deleting = fa
   );
 }
 
-function Actions({ item, onDelete, deleting, readOnly }) {
+function Actions({ item, onDelete, deleting, readOnly, basePath }) {
   return (
     <div className="flex items-center gap-1">
-      <Link aria-label={`Lihat ${item.name}`} title="Lihat" to={`/admin/competitions/${item.id}`}><Button type="button" variant="ghost" size="sm"><Eye size={16} /></Button></Link>
+      <Link aria-label={`Lihat ${item.name}`} title="Lihat" to={`${basePath}/${item.id}`}><Button type="button" variant="ghost" size="sm"><Eye size={16} /></Button></Link>
       {!readOnly && <>
-        <Link aria-label={`Edit ${item.name}`} title="Edit" to={`/admin/competitions/${item.id}/edit`}><Button type="button" variant="ghost" size="sm"><Pencil size={16} /></Button></Link>
+        <Link aria-label={`Edit ${item.name}`} title="Edit" to={`${basePath}/${item.id}/edit`}><Button type="button" variant="ghost" size="sm"><Pencil size={16} /></Button></Link>
         <Button type="button" aria-label={`Hapus ${item.name}`} title="Hapus" variant="ghost" size="sm" disabled={deleting} onClick={() => onDelete(item)}><Trash2 className="text-rose-600" size={16} /></Button>
       </>}
     </div>

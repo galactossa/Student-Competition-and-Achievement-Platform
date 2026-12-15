@@ -9,6 +9,7 @@ const { z } = require('zod');
 
 const router = express.Router();
 const adminOnly = [auth, role('admin_pka', 'super_admin')];
+const categoryReaders = [auth, role('admin_pka', 'super_admin', 'competition_organizer')];
 const idSchema = z.coerce.number().int().positive();
 
 function validateId(req, _res, next) {
@@ -18,7 +19,7 @@ function validateId(req, _res, next) {
   return next();
 }
 
-router.get('/', ...adminOnly, competitionCategoryController.list);
+router.get('/', ...categoryReaders, competitionCategoryController.list);
 router.post('/', ...adminOnly, validate(createSchema), competitionCategoryController.create);
 router.put('/:id', ...adminOnly, validateId, validate(updateSchema), competitionCategoryController.update);
 router.delete('/:id', ...adminOnly, validateId, competitionCategoryController.remove);

@@ -4,7 +4,8 @@ const validate = require('../middlewares/validate');
 const {
   achievementDocumentParamsSchema,
   achievementIdParamsSchema,
-  achievementListQuerySchema
+  achievementListQuerySchema,
+  publicPortfolioSlugSchema
 } = require('../validators/publicValidator');
 
 const router = express.Router();
@@ -19,6 +20,16 @@ router.get(
   '/achievements/:id/documents/:documentType',
   validate(achievementDocumentParamsSchema, 'params'),
   publicController.getAchievementDocument
+);
+router.get(
+  '/portfolio/:slug/photo',
+  validate(publicPortfolioSlugSchema, 'params'),
+  publicController.getPortfolioPhoto
+);
+router.get(
+  '/portfolio/:slug',
+  validate(publicPortfolioSlugSchema, 'params'),
+  publicController.getPortfolio
 );
 router.get('/stats', publicController.stats);
 router.get('/program-studies', publicController.programStudies);

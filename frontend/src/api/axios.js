@@ -10,6 +10,8 @@ const api = axios.create({
   headers: { 'Content-Type': 'application/json' }
 });
 
+let refreshPromise = null;
+
 export function setAuthToken(accessToken, refreshToken, user) {
   localStorage.setItem(ACCESS_TOKEN_KEY, accessToken);
   if (refreshToken) localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
@@ -30,28 +32,77 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+function expireSession() {
+  clearAuthToken();
+  window.dispatchEvent(new Event('scap:auth-expired'));
+}
+
+function isAuthEndpoint(config, endpoint) {
+  const url = config?.url?.split(/[?#]/, 1)[0] || '';
+  return url.endsWith(`/auth/${endpoint}`);
+}
+
+function refreshAccessToken(refreshToken) {
+  if (!refreshPromise) {
+    refreshPromise = axios.post(`${baseURL}/auth/refresh`, { refreshToken })
+      .then((response) => {
+        const accessToken = response.data.data.accessToken;
+        if (typeof accessToken !== 'string' || !accessToken) {
+          throw new Error('Refresh response tidak berisi access token.');
+        }
+        setAuthToken(accessToken, refreshToken);
+        return accessToken;
+      })
+      .finally(() => {
+        refreshPromise = null;
+      });
+  }
+  return refreshPromise;
+}
+
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config;
-    const refreshToken = localStorage.getItem(REFRESH_TOKEN_KEY);
-    const isRefreshRequest = originalRequest?.url?.includes('/auth/refresh');
 
-    if (error.response?.status !== 401 || !refreshToken || isRefreshRequest || originalRequest?._retry) {
+    if (error.response?.status !== 401) {
+      return Promise.reject(error);
+    }
+
+    if (isAuthEndpoint(originalRequest, 'login') || isAuthEndpoint(originalRequest, 'register')) {
+      return Promise.reject(error);
+    }
+
+    if (isAuthEndpoint(originalRequest, 'refresh')) {
+      expireSession();
+      return Promise.reject(error);
+    }
+
+    if (!originalRequest || originalRequest._retry) {
+      expireSession();
+      return Promise.reject(error);
+    }
+
+    const refreshToken = localStorage.getItem(REFRESH_TOKEN_KEY);
+    if (!refreshToken) {
+      expireSession();
       return Promise.reject(error);
     }
 
     originalRequest._retry = true;
     try {
-      const response = await axios.post(`${baseURL}/auth/refresh`, { refreshToken });
-      const accessToken = response.data.data.accessToken;
-      setAuthToken(accessToken, refreshToken);
+      const accessToken = await refreshAccessToken(refreshToken);
+      originalRequest.headers = originalRequest.headers || {};
       originalRequest.headers.Authorization = `Bearer ${accessToken}`;
       return api(originalRequest);
     } catch (refreshError) {
-      clearAuthToken();
-      window.dispatchEvent(new Event('scap:auth-expired'));
-      return Promise.reject(refreshError);
+      if ([401, 403].includes(refreshError.response?.status)) {
+        expireSession();
+        return Promise.reject(refreshError);
+      }
+
+      originalRequest._refreshUnavailable = true;
+      return Promise.reject(error);
     }
   }
 );

@@ -126,6 +126,12 @@ const publicListQuerySchema = z.object({
       { error: 'deadline_before harus berupa tanggal ISO yang valid.' }
     ).optional()
   ),
+  include_all: z.preprocess((value) => {
+    if (value === undefined || value === '') return undefined;
+    if (value === true || value === 'true') return true;
+    if (value === false || value === 'false') return false;
+    return value;
+  }, z.boolean({ error: 'include_all harus bernilai true atau false.' }).default(false)),
   sort: z.enum(['newest', 'deadline_asc', 'name_asc'], { error: 'Urutan data tidak valid.' }).default('newest'),
   page: z.coerce.number({ error: 'Halaman harus berupa angka.' }).int().min(1, 'Halaman minimal 1.').default(1),
   limit: z.coerce.number({ error: 'Batas data harus berupa angka.' })

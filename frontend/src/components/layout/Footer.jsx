@@ -2,10 +2,10 @@ import { Link } from 'react-router-dom';
 import { AtSign, Camera, CirclePlay, UsersRound } from 'lucide-react';
 
 const quickLinks = [
-  { label: 'Home', to: '/' },
-  { label: 'Competition', to: '/competitions' },
-  { label: 'Achievement', to: '/achievements' },
-  { label: 'Gallery', to: '/gallery' }
+  { label: 'Beranda', to: '/' },
+  { label: 'Jelajahi Kompetisi', to: '/competitions' },
+  { label: 'Prestasi', to: '/achievements' },
+  { label: 'Galeri', to: '/gallery' }
 ];
 
 const socialLinks = [
@@ -55,7 +55,7 @@ export default function Footer() {
       </div>
 
       <div className="border-t border-white/10 px-4 py-5 text-center text-sm text-slate-400 sm:px-6 lg:px-8">
-        © 2026 Institut Teknologi Indonesia. All rights reserved.
+        © 2026 Institut Teknologi Indonesia. Hak cipta dilindungi.
       </div>
     </footer>
   );
