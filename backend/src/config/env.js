@@ -1,5 +1,18 @@
 require('dotenv').config();
 
+const nodeEnv = process.env.NODE_ENV || 'development';
+const jwtSecret = process.env.JWT_SECRET;
+const jwtRefreshSecret = process.env.JWT_REFRESH_SECRET;
+
+if (nodeEnv === 'production') {
+  if (!jwtSecret || jwtSecret.length < 32 || jwtSecret.includes('replace-this')) {
+    throw new Error('JWT_SECRET produksi harus berupa secret acak minimal 32 karakter.');
+  }
+  if (!jwtRefreshSecret || jwtRefreshSecret.length < 32 || jwtRefreshSecret.includes('replace-this')) {
+    throw new Error('JWT_REFRESH_SECRET produksi harus berupa secret acak minimal 32 karakter.');
+  }
+}
+
 module.exports = {
   nodeEnv: process.env.NODE_ENV || 'development',
   port: Number(process.env.PORT || 5000),

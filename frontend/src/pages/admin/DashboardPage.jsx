@@ -1,8 +1,5 @@
 import { Link } from 'react-router-dom';
 import { Award, BarChart3, CheckCircle2, FolderKanban, GraduationCap, Plus, Trophy } from 'lucide-react';
-import toast from 'react-hot-toast';
-import { authApi } from '../../api/authApi';
-import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
 import Spinner from '../../components/ui/Spinner';
@@ -12,7 +9,6 @@ import { useAdminDashboard } from '../../hooks/useDashboard';
 import useAuth from '../../hooks/useAuth';
 import { formatDate } from '../../utils/formatDate';
 import { getApiErrorMessage } from '../../api/competitionApi';
-import { useState } from 'react';
 import { APP_NAME } from '../../utils/constants';
 
 const statCards = [
@@ -54,28 +50,9 @@ function LatestCompetitions() {
 
 export default function AdminDashboardPage() {
   const { user } = useAuth();
-  const [pingState, setPingState] = useState('idle');
-  const [pingMessage, setPingMessage] = useState('');
   const isReadOnly = ['verifier', 'pimpinan', 'prodi'].includes(user?.role);
   const stats = useAdminDashboard(isReadOnly);
   const canManage = ['admin_pka', 'super_admin'].includes(user?.role);
-
-  async function checkAdminAccess() {
-    setPingState('loading');
-    setPingMessage('');
-    try {
-      const { data } = await authApi.pingAdmin();
-      setPingState('success');
-      setPingMessage(data.message || 'Akses admin berhasil (200 OK).');
-      toast.success('Akses admin terverifikasi.');
-    } catch (error) {
-      setPingState('error');
-      setPingMessage(getApiErrorMessage(error, error.response?.status === 403
-        ? 'Akses ditolak (403 Forbidden).'
-        : 'Tidak dapat terhubung ke server.'));
-      toast.error('Pemeriksaan akses admin gagal.');
-    }
-  }
 
   return (
     <div className="space-y-7">
@@ -104,21 +81,12 @@ export default function AdminDashboardPage() {
       </section>
       {stats.isError && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">Statistik institusi gagal dimuat. {getApiErrorMessage(stats.error)}</p>}
 
-      <div className="grid gap-5 lg:grid-cols-[1.5fr_1fr]">
+      <div className={`grid gap-5 ${canManage ? 'lg:grid-cols-[1.5fr_1fr]' : ''}`}>
         {canManage && <LatestCompetitions />}
-        <div className="space-y-5">
-          <Card>
-            <div className="flex items-center gap-3"><span className="rounded-lg bg-emerald-50 p-2 text-emerald-600"><CheckCircle2 size={20} /></span><h2 className="text-lg font-bold">Test RBAC</h2></div>
-            <p className="mt-3 text-sm text-slate-600">Periksa akses endpoint admin sesuai role akun.</p>
-            <Button className="mt-4" loading={pingState === 'loading'} onClick={checkAdminAccess}>Cek Akses Admin</Button>
-            {pingMessage && <p className={`mt-3 rounded-lg p-3 text-sm font-medium ${pingState === 'success' ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'}`} role="status">{pingMessage}</p>}
-            <p className="mt-3 text-xs text-slate-500">GET /api/auth/ping/admin · <Badge role={user?.role} /></p>
-          </Card>
-          <Card>
-            <h2 className="flex items-center gap-2 font-bold"><CheckCircle2 size={18} /> Ringkasan institusi</h2>
-            <p className="mt-2 text-sm text-slate-600">Data di atas dihitung langsung dari jumlah mahasiswa, kompetisi aktif, dan prestasi yang telah diverifikasi.</p>
-          </Card>
-        </div>
+        <Card>
+          <h2 className="flex items-center gap-2 font-bold"><CheckCircle2 size={18} /> Ringkasan institusi</h2>
+          <p className="mt-2 text-sm text-slate-600">Data di atas dihitung langsung dari jumlah mahasiswa, kompetisi aktif, dan prestasi yang telah diverifikasi.</p>
+        </Card>
       </div>
     </div>
   );

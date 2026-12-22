@@ -1,3 +1,4 @@
+import { StrictMode } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -21,12 +22,25 @@ function AuthState() {
   return <p>{user ? `User: ${user.name}` : 'Tidak login'}</p>;
 }
 
-function renderAuthProvider() {
+function LoginAsNewUser() {
+  const { login } = useAuth();
+  return <button onClick={() => { void login('baru@scap.test', 'Password123!'); }}>Masuk akun baru</button>;
+}
+
+function renderAuthProvider(children = <AuthState />) {
   return render(
-    <MemoryRouter>
-      <AuthProvider><AuthState /></AuthProvider>
-    </MemoryRouter>
+    <StrictMode>
+      <MemoryRouter>
+      <AuthProvider>{children}</AuthProvider>
+      </MemoryRouter>
+    </StrictMode>
   );
+}
+
+function deferred() {
+  let resolve;
+  const promise = new Promise((complete) => { resolve = complete; });
+  return { promise, resolve };
 }
 
 describe('AuthProvider session restoration', () => {
@@ -54,6 +68,48 @@ describe('AuthProvider session restoration', () => {
     await waitFor(() => expect(authApi.me).toHaveBeenCalledOnce());
     expect(localStorage.getItem(ACCESS_TOKEN_KEY)).toBe('stored-access-token');
     expect(localStorage.getItem(REFRESH_TOKEN_KEY)).toBe('stored-refresh-token');
+  });
+
+  it('lets a cached user continue while session verification is still pending', async () => {
+    let rejectVerification;
+    vi.mocked(authApi.me).mockImplementation(() => new Promise((_resolve, reject) => {
+      rejectVerification = reject;
+    }));
+
+    renderAuthProvider();
+
+    expect(screen.getByText('User: Mahasiswa Aktif')).toBeInTheDocument();
+    expect(authApi.me).toHaveBeenCalledOnce();
+    rejectVerification({ response: { status: 503 } });
+    await waitFor(() => expect(authApi.me).toHaveBeenCalledOnce());
+    expect(localStorage.getItem(ACCESS_TOKEN_KEY)).toBe('stored-access-token');
+  });
+
+  it('does not let an old profile request overwrite the account that just logged in', async () => {
+    const oldRequest = deferred();
+    const newRequest = deferred();
+    const newUser = { id: 21, name: 'Pengguna Baru', role: 'competition_organizer' };
+    vi.mocked(authApi.me)
+      .mockReturnValueOnce(oldRequest.promise)
+      .mockReturnValueOnce(newRequest.promise);
+    vi.mocked(authApi.login).mockResolvedValue({
+      data: { data: { user: newUser, accessToken: 'new-access-token', refreshToken: 'new-refresh-token' } }
+    });
+
+    renderAuthProvider(<><AuthState /><LoginAsNewUser /></>);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Masuk akun baru' }));
+    await waitFor(() => expect(authApi.me).toHaveBeenCalledTimes(2));
+    newRequest.resolve({ data: { data: { user: newUser, student: null } } });
+    expect(await screen.findByText('User: Pengguna Baru')).toBeInTheDocument();
+    oldRequest.resolve({
+      data: { data: { user: { id: 12, name: 'Mahasiswa Aktif', role: 'mahasiswa' }, student: null } }
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('User: Pengguna Baru')).toBeInTheDocument();
+      expect(JSON.parse(localStorage.getItem(USER_KEY))).toEqual(newUser);
+    });
   });
 
   it('does not redirect when verification is unavailable and there is no cached user', async () => {

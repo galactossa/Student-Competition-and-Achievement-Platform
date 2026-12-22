@@ -9,7 +9,6 @@ const {
   issueTokenPair,
   revokeRefreshToken,
   revokeUserRefreshTokens,
-  signAccessToken,
   verifyRefresh
 } = require('../utils/jwt');
 
@@ -100,7 +99,8 @@ async function refresh(token) {
   const user = await User.findByPk(payload.sub);
   if (!user) throw new AppError('Akun tidak ditemukan.', 401);
   if (!user.isActive) throw new AppError('Akun Anda tidak aktif.', 403);
-  return { accessToken: signAccessToken(user, payload.jti) };
+  revokeRefreshToken(payload.jti);
+  return issueTokenPair(user);
 }
 
 function logout(sessionId) {

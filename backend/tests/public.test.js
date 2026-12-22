@@ -45,7 +45,7 @@ describe('Public landing page API', () => {
       id: 8,
       student_name: 'Mahasiswa SCAP',
       program_studi: 'Informatika',
-      photo_url: '/api/public/portfolio/mahasiswa-scap-public-1/photo',
+      photo_url: null,
       competition_name: 'Hackathon Nasional',
       level: 'Nasional',
       organizer: 'Penyelenggara',
@@ -132,6 +132,28 @@ describe('Public landing page API', () => {
     }));
     expect(JSON.stringify(response.body)).not.toContain('email');
     expect(JSON.stringify(response.body)).not.toContain('nim');
+  });
+
+  test('omits an unavailable student photo from the public portfolio response', async () => {
+    jest.spyOn(models.Student, 'findOne').mockResolvedValue({
+      id: 11,
+      user_id: 24,
+      nim: '20241024',
+      program_studi: 'Informatika',
+      photo_url: '/uploads/students/foto-yang-tidak-ada.png',
+      bio: 'Bio publik',
+      slug: 'student-24',
+      is_public: true,
+      user: { name: 'Mahasiswa Publik' }
+    });
+    jest.spyOn(models.Achievement, 'findAll').mockResolvedValue([]);
+
+    const portfolio = await request(app).get('/api/public/portfolio/student-24');
+    const photo = await request(app).get('/api/public/portfolio/student-24/photo');
+
+    expect(portfolio.status).toBe(200);
+    expect(portfolio.body.data.profile.photo_url).toBeNull();
+    expect(photo.status).toBe(404);
   });
 
   test('does not expose portfolios for private or unknown students', async () => {

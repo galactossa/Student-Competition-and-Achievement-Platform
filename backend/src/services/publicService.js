@@ -113,8 +113,10 @@ function achievementIncludes() {
   ];
 }
 
-function serializeAchievement(item) {
+async function serializeAchievement(item) {
   const achievement = plain(item);
+  const student = achievement.user?.student;
+  const photoUrl = await getPortfolioPhotoUrl(student);
   const certificateReference = getDocumentReference(achievement, 'certificate');
   const evidenceReference = getDocumentReference(achievement, 'evidence');
   const certificateUrl = getPublicDocumentUrl(achievement, 'certificate', certificateReference);
@@ -122,12 +124,7 @@ function serializeAchievement(item) {
     id: achievement.id,
     student_name: achievement.user?.name || null,
     program_studi: achievement.user?.student?.program_studi || null,
-    photo_url: achievement.user?.student?.is_public
-      && achievement.user.student.slug
-      && (!achievement.user.student.nim
-        || !achievement.user.student.slug.includes(String(achievement.user.student.nim)))
-      ? `/api/public/portfolio/${encodeURIComponent(achievement.user.student.slug)}/photo`
-      : null,
+    photo_url: photoUrl,
     competition_name: achievement.competition?.name || null,
     level: achievement.level || null,
     organizer: achievement.organizer || null,
@@ -157,7 +154,7 @@ function getMedalCounts(achievements) {
 async function findPublicStudent(slug) {
   const student = await Student.findOne({
     where: { slug, is_public: true },
-    attributes: ['id', 'user_id', 'nim', 'program_studi', 'photo_url', 'bio', 'slug'],
+    attributes: ['id', 'user_id', 'nim', 'program_studi', 'photo_url', 'bio', 'slug', 'is_public'],
     include: [{ model: User, as: 'user', attributes: ['name'] }]
   });
   if (!student) throw new AppError('Portofolio tidak ditemukan.', 404);
@@ -166,6 +163,37 @@ async function findPublicStudent(slug) {
     throw new AppError('Portofolio tidak ditemukan.', 404);
   }
   return result;
+}
+
+async function findPortfolioPhotoFile(student) {
+  const prefix = '/uploads/students/';
+  if (typeof student?.photo_url !== 'string' || !student.photo_url.startsWith(prefix)) {
+    return null;
+  }
+  const filename = student.photo_url.slice(prefix.length);
+  if (!filename || path.basename(filename) !== filename) return null;
+  const mimeType = publicDocumentMimeTypes[path.extname(filename).toLowerCase()];
+  if (!mimeType || !mimeType.startsWith('image/')) return null;
+  const directory = path.resolve(uploadDirectory, 'students');
+  const filePath = path.resolve(directory, filename);
+  if (path.dirname(filePath) !== directory) return null;
+  try {
+    const file = await fs.lstat(filePath);
+    if (!file.isFile()) return null;
+  } catch (error) {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  }
+  return { filePath, mimeType };
+}
+
+async function getPortfolioPhotoUrl(student) {
+  const slug = student?.slug;
+  if (!student?.is_public || !slug || (student.nim && slug.includes(String(student.nim)))) {
+    return null;
+  }
+  const photo = await findPortfolioPhotoFile(student);
+  return photo ? `/api/public/portfolio/${encodeURIComponent(slug)}/photo` : null;
 }
 
 async function getPortfolio(slug) {
@@ -200,9 +228,7 @@ async function getPortfolio(slug) {
       program_studi: student.program_studi,
       bio: student.bio,
       slug: student.slug,
-      photo_url: student.photo_url
-        ? `/api/public/portfolio/${encodeURIComponent(student.slug)}/photo`
-        : null
+      photo_url: await getPortfolioPhotoUrl(student)
     },
     medals: getMedalCounts(items),
     achievements: items
@@ -211,29 +237,9 @@ async function getPortfolio(slug) {
 
 async function getPortfolioPhoto(slug) {
   const student = await findPublicStudent(slug);
-  const prefix = '/uploads/students/';
-  if (typeof student.photo_url !== 'string' || !student.photo_url.startsWith(prefix)) {
-    throw new AppError('Foto profil tidak tersedia.', 404);
-  }
-  const filename = student.photo_url.slice(prefix.length);
-  if (!filename || path.basename(filename) !== filename) {
-    throw new AppError('Foto profil tidak tersedia.', 404);
-  }
-  const mimeType = publicDocumentMimeTypes[path.extname(filename).toLowerCase()];
-  if (!mimeType || !mimeType.startsWith('image/')) {
-    throw new AppError('Foto profil tidak tersedia.', 404);
-  }
-  const directory = path.resolve(uploadDirectory, 'students');
-  const filePath = path.resolve(directory, filename);
-  if (path.dirname(filePath) !== directory) throw new AppError('Foto profil tidak tersedia.', 404);
-  try {
-    const file = await fs.lstat(filePath);
-    if (!file.isFile()) throw new AppError('Foto profil tidak tersedia.', 404);
-  } catch (error) {
-    if (error.code === 'ENOENT') throw new AppError('Foto profil tidak tersedia.', 404);
-    throw error;
-  }
-  return { filePath, mimeType };
+  const photo = await findPortfolioPhotoFile(student);
+  if (!photo) throw new AppError('Foto profil tidak tersedia.', 404);
+  return photo;
 }
 
 async function listAchievements(limit = 6) {
@@ -245,7 +251,7 @@ async function listAchievements(limit = 6) {
     limit
   });
 
-  return achievements.map((item) => serializeAchievement(item));
+  return Promise.all(achievements.map((item) => serializeAchievement(item)));
 }
 
 async function getAchievement(id) {

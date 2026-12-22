@@ -65,4 +65,28 @@ describe('Halaman Detail Tim', () => {
     expect(confirm).toHaveBeenCalledTimes(2);
     confirm.mockRestore();
   });
+
+  it('menampilkan waktu catatan mentor dari nama atribut Sequelize', () => {
+    mocks.team.mentorAssignments = [{
+      mentor: { name: 'Mentor' },
+      mentorNotes: [{
+        id: 1,
+        type: 'progress',
+        content: 'Catatan kemajuan.',
+        createdAt: '2026-11-04T12:00:00.000Z'
+      }]
+    }];
+
+    render(
+      <MemoryRouter initialEntries={['/student/teams/8']}>
+        <AuthContext.Provider value={{ user: { id: 44, role: 'mahasiswa' } }}>
+          <Routes><Route path="/student/teams/:id" element={<TeamDetailPage />} /></Routes>
+        </AuthContext.Provider>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText('Catatan kemajuan.')).toBeInTheDocument();
+    expect(screen.getByText(/2026/, { selector: 'span' })).toBeInTheDocument();
+    expect(screen.queryByText('Invalid Date')).not.toBeInTheDocument();
+  });
 });

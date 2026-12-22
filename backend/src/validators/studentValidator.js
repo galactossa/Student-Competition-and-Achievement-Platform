@@ -34,7 +34,7 @@ const updateStudentProfileSchema = z.object({
     (value) => value === '' || value === null || value === undefined ? undefined : Number(value),
     z.number().int().min(1900).max(2100).optional()
   )
-}).refine((data) => (
+}).strict().refine((data) => (
   data.nim === undefined && data.program_studi === undefined && data.angkatan === undefined
 ) || (
   data.nim !== undefined && data.program_studi !== undefined && data.angkatan !== undefined

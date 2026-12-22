@@ -220,14 +220,7 @@ async function listAll() {
 
 async function submitForApproval(teamId, userId) {
   return sequelize.transaction(async (transaction) => {
-    const team = await Team.findByPk(teamId, {
-      transaction,
-      lock: transaction.LOCK.UPDATE
-    });
-    if (!team) throw new AppError('Tim tidak ditemukan.', 404);
-    if (Number(team.leader_id) !== Number(userId)) {
-      throw new AppError('Hanya ketua tim yang dapat mengajukan persetujuan.', 403);
-    }
+    const team = await requireLeader(teamId, userId, transaction);
     if (!['draft', 'rejected'].includes(team.status)) {
       throw new AppError('Tim hanya dapat diajukan saat berstatus draft atau ditolak.', 409);
     }
@@ -241,11 +234,6 @@ async function submitForApproval(teamId, userId) {
       transaction,
       lock: transaction.LOCK.UPDATE
     });
-    if (!members.some((member) => (
-      Number(member.user_id) === Number(team.leader_id) && member.role === 'leader'
-    ))) {
-      throw new AppError('Ketua tim harus terdaftar sebagai anggota aktif.', 409);
-    }
     await team.update({
       status: 'pending_approval',
       approved_by: null,
@@ -275,18 +263,9 @@ async function updateStatus(teamId, status, adminId) {
       });
       await ensureCompetitionOpen(competition);
 
-      const members = await TeamMember.findAll({
-        where: { team_id: team.id, status: 'active' },
-        transaction,
-        lock: transaction.LOCK.UPDATE
-      });
+      const members = await synchronizeActiveTeamLeader(team, transaction);
       if (members.length === 0 || members.length > 4) {
         throw new AppError('Jumlah anggota tim tidak valid; tim maksimal 4 orang termasuk ketua.', 409);
-      }
-      if (!members.some((member) => (
-        Number(member.user_id) === Number(team.leader_id) && member.role === 'leader'
-      ))) {
-        throw new AppError('Ketua tim harus terdaftar sebagai anggota aktif.', 409);
       }
 
       for (const member of members) {
@@ -369,10 +348,28 @@ async function requireLeader(teamId, userId, transaction) {
     lock: transaction.LOCK.UPDATE
   });
   if (!team) throw new AppError('Tim tidak ditemukan.', 404);
+  await synchronizeActiveTeamLeader(team, transaction);
   if (Number(team.leader_id) !== Number(userId)) {
     throw new AppError('Hanya ketua tim yang dapat mengelola tim ini.', 403);
   }
   return team;
+}
+
+async function synchronizeActiveTeamLeader(team, transaction) {
+  const members = await TeamMember.findAll({
+    where: { team_id: team.id, status: 'active' },
+    transaction,
+    lock: transaction.LOCK.UPDATE
+  });
+  const leader = members.find((member) => Number(member.user_id) === Number(team.leader_id));
+  if (!leader) {
+    throw new AppError('Ketua tim tidak terdaftar sebagai anggota aktif. Hubungi administrator.', 409);
+  }
+  for (const member of members) {
+    const role = member === leader ? 'leader' : 'member';
+    if (member.role !== role) await member.update({ role }, { transaction });
+  }
+  return members;
 }
 
 async function invalidateApproval(team, transaction) {
@@ -443,11 +440,6 @@ async function changeLeader(teamId, userId, newLeaderId) {
 }
 
 async function updateTeam(teamId, userId, input, logoFile) {
-  const team = await Team.findByPk(teamId);
-  if (!team) throw new AppError('Tim tidak ditemukan.', 404);
-  if (Number(team.leader_id) !== Number(userId)) {
-    throw new AppError('Hanya ketua tim yang dapat mengubah profil tim.', 403);
-  }
   const values = {};
   if (input.name !== undefined) values.name = input.name;
   if (input.description !== undefined) values.description = input.description;
@@ -455,25 +447,31 @@ async function updateTeam(teamId, userId, input, logoFile) {
   if (Object.keys(values).length === 0) {
     throw new AppError('Tidak ada perubahan profil tim yang dikirim.', 422);
   }
-  if (input.name && input.name !== team.name) {
-    const duplicateName = await Team.findOne({
-      where: {
-        competition_id: team.competition_id,
-        name: input.name,
-        id: { [Op.ne]: team.id }
-      }
-    });
-    if (duplicateName) throw new AppError('Nama tim sudah digunakan pada kompetisi ini.', 409);
-  }
-  const oldLogoUrl = team.logo_url;
-  try {
-    await team.update(values);
-  } catch (error) {
-    if (error instanceof UniqueConstraintError) {
-      throw new AppError('Nama tim sudah digunakan pada kompetisi ini.', 409);
+  const { team, oldLogoUrl } = await sequelize.transaction(async (transaction) => {
+    const currentTeam = await requireLeader(teamId, userId, transaction);
+    if (input.name && input.name !== currentTeam.name) {
+      const duplicateName = await Team.findOne({
+        where: {
+          competition_id: currentTeam.competition_id,
+          name: input.name,
+          id: { [Op.ne]: currentTeam.id }
+        },
+        transaction,
+        lock: transaction.LOCK.UPDATE
+      });
+      if (duplicateName) throw new AppError('Nama tim sudah digunakan pada kompetisi ini.', 409);
     }
-    throw error;
-  }
+    const previousLogoUrl = currentTeam.logo_url;
+    try {
+      await currentTeam.update(values, { transaction });
+    } catch (error) {
+      if (error instanceof UniqueConstraintError) {
+        throw new AppError('Nama tim sudah digunakan pada kompetisi ini.', 409);
+      }
+      throw error;
+    }
+    return { team: currentTeam, oldLogoUrl: previousLogoUrl };
+  });
   if (logoFile && oldLogoUrl) {
     const previousPath = path.resolve(uploadsDirectory, oldLogoUrl.replace(/^\/uploads\//, ''));
     try {

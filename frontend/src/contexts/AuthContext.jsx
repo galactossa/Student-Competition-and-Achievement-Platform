@@ -1,4 +1,4 @@
-import { createContext, useCallback, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { authApi } from '../api/authApi';
@@ -27,6 +27,9 @@ export function AuthProvider({ children }) {
   const [student, setStudent] = useState(null);
   const [accessToken, setAccessToken] = useState(() => localStorage.getItem(ACCESS_TOKEN_KEY));
   const [loading, setLoading] = useState(true);
+  const sessionRequestRef = useRef(null);
+  const sessionGenerationRef = useRef(0);
+  const sessionWarningTimeRef = useRef(0);
 
   const applyMe = useCallback((data) => {
     setUser(data.user);
@@ -34,30 +37,79 @@ export function AuthProvider({ children }) {
     localStorage.setItem(USER_KEY, JSON.stringify(data.user));
   }, []);
 
+  const verifySession = useCallback(() => {
+    const generation = sessionGenerationRef.current;
+    if (sessionRequestRef.current?.generation === generation) {
+      return sessionRequestRef.current.promise;
+    }
+    const request = { generation, promise: null };
+    request.promise = authApi.me().finally(() => {
+      if (sessionRequestRef.current === request) sessionRequestRef.current = null;
+    });
+    sessionRequestRef.current = request;
+    return request.promise;
+  }, []);
+
+  const invalidateSessionVerification = useCallback(() => {
+    sessionGenerationRef.current += 1;
+    sessionRequestRef.current = null;
+    return sessionGenerationRef.current;
+  }, []);
+
+  const warnSessionUnavailable = useCallback(() => {
+    const now = Date.now();
+    if (now - sessionWarningTimeRef.current < 30_000) return;
+    sessionWarningTimeRef.current = now;
+    toast.error('Server sementara tidak dapat memverifikasi sesi. Sesi Anda tetap tersimpan; coba lagi nanti.');
+  }, []);
+
   const login = useCallback(async (email, password) => {
+    const generation = invalidateSessionVerification();
     const response = await authApi.login({ email, password });
     const { user: loggedInUser, accessToken: newAccessToken, refreshToken } = response.data.data;
-    // localStorage keeps MVP sessions simple, but is readable by injected scripts; httpOnly cookies reduce that exposure.
+    // Penyimpanan lokal menyederhanakan sesi MVP, tetapi dapat dibaca skrip; cookie httpOnly mengurangi risiko tersebut.
     setAuthToken(newAccessToken, refreshToken, loggedInUser);
     setAccessToken(newAccessToken);
     setUser(loggedInUser);
-    const me = await authApi.me();
-    applyMe(me.data.data);
-    return me.data.data.user;
-  }, [applyMe]);
+    try {
+      const me = await verifySession();
+      if (generation !== sessionGenerationRef.current) return loggedInUser;
+      applyMe(me.data.data);
+      return me.data.data.user;
+    } catch (error) {
+      if (generation !== sessionGenerationRef.current) return loggedInUser;
+      if ([401, 403, 404].includes(error.response?.status) && !error.config?._refreshUnavailable) {
+        throw error;
+      }
+      warnSessionUnavailable();
+      return loggedInUser;
+    }
+  }, [applyMe, invalidateSessionVerification, verifySession, warnSessionUnavailable]);
 
   const register = useCallback(async (payload) => {
+    const generation = invalidateSessionVerification();
     const response = await authApi.register(payload);
     const { user: registeredUser, accessToken: newAccessToken, refreshToken } = response.data.data;
     setAuthToken(newAccessToken, refreshToken, registeredUser);
     setAccessToken(newAccessToken);
     setUser(registeredUser);
-    const me = await authApi.me();
-    applyMe(me.data.data);
-    return me.data.data.user;
-  }, [applyMe]);
+    try {
+      const me = await verifySession();
+      if (generation !== sessionGenerationRef.current) return registeredUser;
+      applyMe(me.data.data);
+      return me.data.data.user;
+    } catch (error) {
+      if (generation !== sessionGenerationRef.current) return registeredUser;
+      if ([401, 403, 404].includes(error.response?.status) && !error.config?._refreshUnavailable) {
+        throw error;
+      }
+      warnSessionUnavailable();
+      return registeredUser;
+    }
+  }, [applyMe, invalidateSessionVerification, verifySession, warnSessionUnavailable]);
 
   const logout = useCallback(async () => {
+    invalidateSessionVerification();
     try {
       if (localStorage.getItem(ACCESS_TOKEN_KEY)) await authApi.logout();
     } finally {
@@ -67,17 +119,19 @@ export function AuthProvider({ children }) {
       setStudent(null);
       navigate('/login', { replace: true });
     }
-  }, [navigate]);
+  }, [invalidateSessionVerification, navigate]);
 
   const refresh = useCallback(async () => {
-    const response = await authApi.me();
-    applyMe(response.data.data);
+    const generation = sessionGenerationRef.current;
+    const response = await verifySession();
+    if (generation === sessionGenerationRef.current) applyMe(response.data.data);
     return response.data.data;
-  }, [applyMe]);
+  }, [applyMe, verifySession]);
 
   useEffect(() => {
     let active = true;
     const handleAuthExpired = () => {
+      invalidateSessionVerification();
       clearAuthToken();
       setAccessToken(null);
       setUser(null);
@@ -88,17 +142,20 @@ export function AuthProvider({ children }) {
     const handleOnline = () => {
       const token = localStorage.getItem(ACCESS_TOKEN_KEY);
       if (!token) return;
+      const generation = sessionGenerationRef.current;
       setAuthToken(token, localStorage.getItem(REFRESH_TOKEN_KEY), readStoredUser());
-      authApi.me()
+      if (readStoredUser()) setLoading(false);
+      verifySession()
         .then((response) => {
-          if (!active) return;
+          if (!active || generation !== sessionGenerationRef.current) return;
           applyMe(response.data.data);
           setLoading(false);
         })
         .catch((error) => {
-          if (!active) return;
+          if (!active || generation !== sessionGenerationRef.current) return;
           const status = error.response?.status;
           if ([401, 403, 404].includes(status) && !error.config?._refreshUnavailable) {
+            invalidateSessionVerification();
             clearAuthToken();
             setUser(null);
             setStudent(null);
@@ -107,7 +164,7 @@ export function AuthProvider({ children }) {
             return;
           }
           if (readStoredUser()) setLoading(false);
-          toast.error('Server sementara tidak dapat memverifikasi sesi. Sesi Anda tetap tersimpan; coba lagi nanti.');
+          warnSessionUnavailable();
         });
     };
     window.addEventListener('scap:auth-expired', handleAuthExpired);
@@ -125,17 +182,20 @@ export function AuthProvider({ children }) {
         window.removeEventListener('online', handleOnline);
       };
     }
+    const generation = sessionGenerationRef.current;
     setAuthToken(token, localStorage.getItem(REFRESH_TOKEN_KEY), readStoredUser());
-    authApi.me()
+    if (readStoredUser()) setLoading(false);
+    verifySession()
       .then((response) => {
-        if (active) {
+        if (active && generation === sessionGenerationRef.current) {
           applyMe(response.data.data);
           setLoading(false);
         }
       }).catch((error) => {
-        if (!active) return;
+        if (!active || generation !== sessionGenerationRef.current) return;
         const status = error.response?.status;
         if ([401, 403, 404].includes(status) && !error.config?._refreshUnavailable) {
+          invalidateSessionVerification();
           clearAuthToken();
           setUser(null);
           setStudent(null);
@@ -144,14 +204,14 @@ export function AuthProvider({ children }) {
           return;
         }
         if (readStoredUser()) setLoading(false);
-        toast.error('Server sementara tidak dapat memverifikasi sesi. Sesi Anda tetap tersimpan; coba lagi nanti.');
+        warnSessionUnavailable();
       });
     return () => {
       active = false;
       window.removeEventListener('scap:auth-expired', handleAuthExpired);
       window.removeEventListener('online', handleOnline);
     };
-  }, [applyMe, navigate]);
+  }, [applyMe, invalidateSessionVerification, navigate, verifySession, warnSessionUnavailable]);
 
   const value = useMemo(() => ({
     user,

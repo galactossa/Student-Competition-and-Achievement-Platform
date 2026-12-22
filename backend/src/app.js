@@ -63,9 +63,9 @@ app.get('/api/health', (_req, res) => {
   });
 });
 
-app.use('/api/auth', rateLimit({
+const createAuthRateLimiter = (limit) => rateLimit({
   windowMs: 60 * 1000,
-  limit: env.nodeEnv === 'test' ? 1000 : 10,
+  limit: env.nodeEnv === 'test' ? 1000 : limit,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
@@ -73,7 +73,13 @@ app.use('/api/auth', rateLimit({
     message: 'Terlalu banyak permintaan. Silakan coba kembali satu menit lagi.',
     data: null
   }
-}));
+});
+
+app.use(
+  ['/api/auth/register', '/api/auth/login', '/api/auth/forgot-password', '/api/auth/reset-password'],
+  createAuthRateLimiter(10)
+);
+app.use('/api/auth/refresh', createAuthRateLimiter(30));
 app.use('/api', routes);
 
 app.use((_req, res) => error(res, 'Rute tidak ditemukan.', 404));

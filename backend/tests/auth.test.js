@@ -263,6 +263,25 @@ describe('SCAP authentication API', () => {
     expect(response.body.data.accessToken).not.toBe(login.body.data.accessToken);
   });
 
+  test('menolak penggunaan ulang refresh token setelah rotasi', async () => {
+    await addUser();
+    const login = await request(app).post('/api/auth/login').send({
+      email: 'test@scap.test',
+      password: 'Password123!'
+    });
+    const firstRefresh = await request(app).post('/api/auth/refresh').send({
+      refreshToken: login.body.data.refreshToken
+    });
+    expect(firstRefresh.status).toBe(200);
+    expect(firstRefresh.body.data.refreshToken).toBeTruthy();
+    expect(firstRefresh.body.data.refreshToken).not.toBe(login.body.data.refreshToken);
+
+    const reused = await request(app).post('/api/auth/refresh').send({
+      refreshToken: login.body.data.refreshToken
+    });
+    expect(reused.status).toBe(401);
+  });
+
   test('logout revokes the associated refresh token', async () => {
     await addUser();
     const login = await request(app).post('/api/auth/login').send({

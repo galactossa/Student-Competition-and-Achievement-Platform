@@ -18,7 +18,7 @@
     "react-dom": "^18.3.1",
     "react-hook-form": "^7.91.0",
     "react-hot-toast": "^2.6.1",
-    "react-router-dom": "^6.28.1",
+    "react-router-dom": "^7.18.8",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -27,11 +27,11 @@
     "@testing-library/user-event": "^14.5.2",
     "@vitejs/plugin-react": "^4.3.4",
     "autoprefixer": "^10.4.20",
-    "jsdom": "^25.0.1",
+    "jsdom": "^29.1.1",
     "msw": "^2.15.0",
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.16",
     "vite": "^6.0.5",
-    "vitest": "^2.1.9"
+    "vitest": "^5.1.2"
   }
 }

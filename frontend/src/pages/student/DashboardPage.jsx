@@ -1,8 +1,5 @@
-import { useEffect, useState } from 'react';
 import { Award, CalendarClock, ClipboardList, Compass, Users } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import toast from 'react-hot-toast';
-import { authApi } from '../../api/authApi';
 import Badge from '../../components/ui/Badge';
 import Card from '../../components/ui/Card';
 import useAuth from '../../hooks/useAuth';
@@ -13,20 +10,6 @@ import { formatDate } from '../../utils/formatDate';
 export default function StudentDashboardPage() {
   const { user, student } = useAuth();
   const dashboard = useStudentDashboard();
-  const [pingMessage, setPingMessage] = useState('Memeriksa akses mahasiswa...');
-
-  useEffect(() => {
-    let active = true;
-    authApi.pingMahasiswa()
-      .then(({ data }) => {
-        if (active) setPingMessage(data.message || 'Akses mahasiswa: OK');
-      })
-      .catch(() => {
-        if (active) setPingMessage('Akses mahasiswa gagal diperiksa.');
-        toast.error('Tidak dapat memverifikasi akses mahasiswa.');
-      });
-    return () => { active = false; };
-  }, []);
 
   const statCards = [
     { label: 'Lomba Diikuti', value: dashboard.data?.total_competitions, icon: ClipboardList },
@@ -86,13 +69,6 @@ export default function StudentDashboardPage() {
         ) : (
           <p className="mt-3 text-sm text-slate-500">{dashboard.isError ? 'Deadline belum dapat dimuat.' : 'Belum ada deadline mendatang.'}</p>
         )}
-      </Card>
-      <Card>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div><h2 className="text-lg font-bold">Status Akses</h2><p className="mt-1 text-sm text-slate-600">Endpoint khusus mahasiswa untuk demonstrasi RBAC.</p></div>
-          <Badge variant={pingMessage.includes('gagal') ? 'warning' : 'success'}>{pingMessage}</Badge>
-        </div>
-        <p className="mt-3 text-xs text-slate-500">GET /api/auth/ping/mahasiswa</p>
       </Card>
     </div>
   );

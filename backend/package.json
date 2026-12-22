@@ -37,5 +37,11 @@
     "nodemon": "^3.1.9",
     "sequelize-cli": "^6.6.2",
     "supertest": "^7.0.0"
+  },
+  "overrides": {
+    "uuid": "11.1.1",
+    "glob": "15.0.9",
+    "minimatch": "11.0.21",
+    "editorconfig": "4.0.3"
   }
 }

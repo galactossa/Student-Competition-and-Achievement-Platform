@@ -32,7 +32,6 @@ vi.mock('@tanstack/react-query', () => ({ useQuery: vi.fn() }));
 describe('MVP dashboards, student profile, and public portfolio', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(authApi.pingMahasiswa).mockResolvedValue({ data: { message: 'Akses OK' } });
     vi.mocked(useAuth).mockReturnValue({
       user: { name: 'Mahasiswa', role: 'mahasiswa' },
       student: {
@@ -71,6 +70,8 @@ describe('MVP dashboards, student profile, and public portfolio', () => {
     expect(screen.getByText('Tim Aktif').parentElement).toHaveTextContent('2');
     expect(screen.getByText('Prestasi Terverifikasi').parentElement).toHaveTextContent('3');
     expect(screen.getByText('Hackathon Nasional')).toBeInTheDocument();
+    expect(screen.queryByText('Status Akses')).not.toBeInTheDocument();
+    expect(authApi.pingMahasiswa).not.toHaveBeenCalled();
   });
 
   it('renders institutional admin metrics', () => {
@@ -108,6 +109,8 @@ describe('MVP dashboards, student profile, and public portfolio', () => {
     render(<MemoryRouter><AdminDashboardPage /></MemoryRouter>);
 
     expect(screen.getByRole('heading', { name: 'Selamat datang, Verifikator, Verifikator' })).toBeInTheDocument();
+    expect(screen.queryByText('Test RBAC')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cek Akses Admin' })).not.toBeInTheDocument();
     expect(useAdminDashboard).toHaveBeenCalledWith(true);
     expect(useCompetitions).not.toHaveBeenCalled();
   });

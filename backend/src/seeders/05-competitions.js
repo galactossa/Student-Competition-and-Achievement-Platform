@@ -1,5 +1,7 @@
 'use strict';
 
+const fs = require('fs');
+const path = require('path');
 const {
   Competition,
   CompetitionCategory,
@@ -7,6 +9,19 @@ const {
   daysFromBase,
   getUser
 } = require('../seed-data-helpers');
+
+const uploadsDirectory = path.resolve(__dirname, '../../uploads');
+
+function isAvailableUpload(url) {
+  if (!url || !url.startsWith('/uploads/')) return true;
+  const filePath = path.resolve(uploadsDirectory, url.slice('/uploads/'.length));
+  return filePath.startsWith(`${uploadsDirectory}${path.sep}`) && fs.existsSync(filePath);
+}
+
+function seededUpload(fileName) {
+  const url = `/uploads/competitions/${fileName}`;
+  return isAvailableUpload(url) ? url : null;
+}
 
 const competitions = [
   { name: 'Hackathon Kampus Berdampak', level: 'Internal Kampus', category: 'TECHNOLOGY', status: 'draft' },
@@ -65,13 +80,22 @@ module.exports = {
         registration_url: `https://scap.test/competitions/${slug}/register`,
         prize: 'Piala, sertifikat, dan pembinaan.',
         requirements: 'Mahasiswa aktif dan mengunggah karya sesuai panduan.',
-        poster_url: `/uploads/competitions/${slug}-poster.jpg`,
-        guidebook_url: `/uploads/competitions/${slug}-guidebook.pdf`,
+        poster_url: seededUpload(`${slug}-poster.jpg`),
+        guidebook_url: seededUpload(`${slug}-guidebook.pdf`),
         contact_person: 'Panitia SCAP',
         price: 0,
         created_by: admin.id
       };
       const seededCompetition = await ensure(Competition, { slug }, attributes);
+      const missingAssets = {};
+      for (const field of ['poster_url', 'guidebook_url']) {
+        if (seededCompetition[field] && !isAvailableUpload(seededCompetition[field])) {
+          missingAssets[field] = null;
+        }
+      }
+      if (Object.keys(missingAssets).length > 0) {
+        await seededCompetition.update(missingAssets);
+      }
       if (
         competition.status === 'registration_open' &&
         ['registration_open', 'registration_closed'].includes(seededCompetition.status) &&

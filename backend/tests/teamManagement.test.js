@@ -91,6 +91,10 @@ describe('Pengelolaan tim lanjutan', () => {
     };
     jest.spyOn(models.Team, 'findByPk').mockResolvedValue(team);
     jest.spyOn(models.TeamMember, 'findOne').mockResolvedValue(member);
+    jest.spyOn(models.TeamMember, 'findAll').mockResolvedValue([
+      { user_id: 44, role: 'leader' },
+      member
+    ]);
     jest.spyOn(models.Registration, 'destroy').mockResolvedValue(1);
 
     const response = await request(app).delete('/api/teams/8/members/45').set(authorized());
@@ -112,6 +116,9 @@ describe('Pengelolaan tim lanjutan', () => {
     mockTransaction();
     const team = { id: 8, leader_id: 44, status: 'draft' };
     jest.spyOn(models.Team, 'findByPk').mockResolvedValue(team);
+    jest.spyOn(models.TeamMember, 'findAll').mockResolvedValue([
+      { user_id: 44, role: 'leader' }
+    ]);
     jest.spyOn(models.TeamMember, 'findOne')
       .mockResolvedValueOnce({ role: 'leader', update: jest.fn() })
       .mockResolvedValueOnce(null);
@@ -122,6 +129,52 @@ describe('Pengelolaan tim lanjutan', () => {
 
     expect(response.status).toBe(422);
     expect(response.body.message).toMatch(/anggota aktif tim ini/);
+  });
+
+  test('pergantian ketua menyinkronkan role anggota dan hanya menyisakan satu ketua', async () => {
+    mockTransaction();
+    const team = {
+      id: 8,
+      leader_id: 44,
+      status: 'draft',
+      update: jest.fn(async (values) => Object.assign(team, values))
+    };
+    const canonicalLeader = {
+      user_id: 44,
+      role: 'leader',
+      update: jest.fn(async (values) => Object.assign(canonicalLeader, values))
+    };
+    const duplicateLeader = {
+      user_id: 45,
+      role: 'leader',
+      update: jest.fn(async (values) => Object.assign(duplicateLeader, values))
+    };
+    const nextLeader = {
+      user_id: 46,
+      role: 'member',
+      update: jest.fn(async (values) => Object.assign(nextLeader, values))
+    };
+    jest.spyOn(models.Team, 'findByPk').mockResolvedValue(team);
+    jest.spyOn(models.TeamMember, 'findAll').mockResolvedValue([
+      canonicalLeader,
+      duplicateLeader,
+      nextLeader
+    ]);
+    jest.spyOn(models.TeamMember, 'findOne')
+      .mockResolvedValueOnce(canonicalLeader)
+      .mockResolvedValueOnce(nextLeader);
+
+    const response = await request(app)
+      .patch('/api/teams/8/leader')
+      .set(authorized())
+      .send({ new_leader_id: 46 });
+
+    expect(response.status).toBe(200);
+    expect(duplicateLeader.role).toBe('member');
+    expect(canonicalLeader.role).toBe('member');
+    expect(nextLeader.role).toBe('leader');
+    expect(team.leader_id).toBe(46);
+    expect([canonicalLeader, duplicateLeader, nextLeader].filter(({ role }) => role === 'leader')).toHaveLength(1);
   });
 
   test('menerima dokumen tim PDF dari anggota aktif', async () => {

@@ -75,8 +75,10 @@ Backend menyediakan `POST /api/auth/register`, `POST /api/auth/login`,
 endpoint demo role `GET /api/auth/ping/mahasiswa` serta
 `GET /api/auth/ping/admin`. Kirim access token sebagai
 `Authorization: Bearer <accessToken>`. Access token berlaku 15 menit; refresh
-token berlaku 7 hari dan dicabut ketika logout. Batas permintaan auth adalah
-10 request per menit per IP.
+token berlaku 7 hari dan dicabut ketika logout. Batas permintaan per IP adalah
+10 request per menit untuk login, pendaftaran, dan reset password; endpoint
+refresh dibatasi 30 request per menit. Pemeriksaan sesi terautentikasi tidak
+memakai batas tersebut.
 
 Contoh login akun seeder:
 

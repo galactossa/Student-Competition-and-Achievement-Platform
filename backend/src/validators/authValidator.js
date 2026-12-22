@@ -59,7 +59,7 @@ const updateProfileSchema = z.object({
   nip: z.string().trim().max(30).nullable().optional(),
   program_studi: z.string().trim().max(100).nullable().optional(),
   jabatan: z.string().trim().max(100).nullable().optional()
-}).refine((data) => Object.keys(data).length > 0, {
+}).strict().refine((data) => Object.keys(data).length > 0, {
   message: 'Isi setidaknya satu data profil untuk diperbarui.'
 });
 

@@ -6,6 +6,7 @@ import Spinner from '../../components/ui/Spinner';
 import Button from '../../components/ui/Button';
 import { teamApi } from '../../api/teamApi';
 import { getMediaUrl } from '../../utils/mediaUrl';
+import { formatDate } from '../../utils/formatDate';
 import { formatStatus } from '../../utils/formatStatus';
 import useAuth from '../../hooks/useAuth';
 import {
@@ -294,7 +295,7 @@ export default function TeamDetailPage() {
           <Card key={note.id}>
             <div className="flex flex-wrap justify-between gap-2">
               <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">{noteTypes[note.type]}</span>
-              <span className="text-xs text-slate-500">{new Date(note.created_at).toLocaleString('id-ID')}</span>
+              <span className="text-xs text-slate-500">{formatDate(note.created_at || note.createdAt, { dateStyle: 'medium', timeStyle: 'short' })}</span>
             </div>
             <p className="mt-3 whitespace-pre-wrap text-sm text-slate-700">{note.content}</p>
             <p className="mt-2 text-xs text-slate-500">Oleh {note.author?.name || assignment?.mentor?.name || 'Mentor'}</p>
